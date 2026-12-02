@@ -12,7 +12,9 @@ import ui
 # 1-8 — выбор слота, TAB / I — инвентарь, F11 — полный экран, ESC — меню паузы.
 
 SCREEN_W, SCREEN_H = 1600, 900
-WORLD_W, WORLD_H = 5200, 3800   # остров стал заметно больше
+SIZE_K = 1.4142                 # размер мира по каждой стороне (площадь острова вдвое больше прошлой версии)
+AREA_K = 2                      # во сколько раз больше на острове деревьев, кустов и прочего
+WORLD_W, WORLD_H = int(5200 * SIZE_K), int(3800 * SIZE_K)
 FPS = 60
 
 SEA = (35, 145, 170)
@@ -26,10 +28,77 @@ MEADOW_DARK = (88, 140, 62)      # чуть темнее в глубине по�
 
 # Остров делится по вертикали: слева — небольшая поляна, справа — тропики.
 # Положение границы относительно центра острова (минус = граница левее, поляна меньше).
-MEADOW_SPLIT = -300
+MEADOW_SPLIT = int(-300 * SIZE_K)
 
 # ---------- спрайты (Farm RPG 16x16 Tiny Asset Pack) ----------
 ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+# День и ночь: каждая фаза длится по 5,5 минуты, закат и рассвет — плавные
+# Предметы и крафт
+STICK, STONE, AXE, TORCH, PICKAXE = "Палка", "Камень", "Каменный топор", "Факел", "Кирка"
+ITEM_FILES = {                            # картинки предметов (папка assets); если файла нет — иконка рисуется кодом
+    "Дерево": "item_wood.png", STICK: "item_stick.png", STONE: "item_stone.png", "Молоко": "item_milk.png",
+    "Яйцо": "item_egg.png", "Кокос": "item_coconut.png", AXE: "item_axe.png", TORCH: "item_torch.png",
+    PICKAXE: "item_pickaxe.png",
+}
+ITEM_MAX_DUR = {AXE: 25, TORCH: 240, PICKAXE: 30}   # прочность: топор и кирка — ударов, факел — секунд горения
+BOULDERS_TARGET = 22 * AREA_K             # сколько больших валунов на острове (их разбивает кирка)
+BOULDER_ROCKS = 3                         # камней из одного валуна
+BOULDER_WIDTH = 96                        # ширина валуна на экране, пикселей
+STICKS_TARGET = 55 * AREA_K               # сколько палок лежит на острове (раньше было 330)
+STONES_TARGET = 125 * AREA_K              # сколько камней
+PICKUP_RESPAWN = 75.0                     # раз в сколько секунд на острове появляется одна новая палка или камень
+PICKUP_REACH = 46                         # с какого расстояния можно подобрать предмет с земли
+TORCH_RADIUS = 480                        # радиус света от факела ночью
+RECIPES = [
+    {"name": AXE, "needs": [(STICK, 2), (STONE, 2)], "dur": ITEM_MAX_DUR[AXE],
+     "desc": ["Нужен, чтобы рубить деревья.", "Хватает на 25 ударов."]},
+    {"name": TORCH, "needs": [(STICK, 2), ("Кокос", 1)], "dur": ITEM_MAX_DUR[TORCH],
+     "desc": ["Ночью светит дальше. Держи в руке", "(выбери слот): горит 4 минуты."]},
+    {"name": PICKAXE, "needs": [(STICK, 3), (STONE, 3)], "dur": ITEM_MAX_DUR[PICKAXE],
+     "desc": ["Разбивает большие валуны: из каждого", "выпадает 3 камня. Хватает на 30 ударов."]},
+    {"name": "Копьё", "needs": [(STICK, 3), (STONE, 1)],
+     "desc": ["Длинное оружие: бьёт далеко.", "Урон 14, дальность 92."]},
+    {"name": "Каменный меч", "needs": [(STICK, 1), (STONE, 3), ("Дерево", 2)],
+     "desc": ["Быстрый и надёжный клинок.", "Урон 18, дальность 64."]},
+]
+HINT_LINES = [
+    "КАК РУБИТЬ ДЕРЕВЬЯ",
+    "1. Подбери 2 палки и 2 камня (E рядом с ними).",
+    "2. В крафте (C) нажми CRAFT у «Каменный топор».",
+    "3. Топор — в быстрый слот; к дереву вплотную и E.",
+    "БОЙ",
+    "Копьё: 3 палки + камень. Меч: палка + 3 камня + 2 дерева.",
+    "Бей ПРОБЕЛОМ или ЛКМ. Броня и артефакты — слева (ПКМ).",
+    "ПОДЗЕМЕЛЬЕ",
+    "Руины на поляне. 3 уровня, на 2-м и 3-м боссы, в сундуках лут.",
+    "КИРКА И ФАКЕЛ",
+    "Кирка (3 палки+3 камня) дробит валуны. Факел: 2 палки + кокос.",
+    "Факел светит ночью и в подземелье — держи его в руке.",
+]
+# Ночные монстры (лист monsters.png в assets). MONSTERS_ENABLED = False — выключить совсем.
+MONSTERS_ENABLED = True
+MONSTER_SCALE = 2              # во сколько раз увеличить спрайты монстров
+MONSTER_DAMAGE = 10            # урон за удар
+MONSTER_SPEED = (135, 165)     # скорость погони (герой ходит 260, бегает ~400)
+MONSTER_AGGRO = 520            # с какого расстояния монстр замечает героя
+MONSTER_LOSE = 950             # дальше этого монстр теряет героя
+MONSTER_HIT_RANGE = 40         # на каком расстоянии бьёт
+MONSTER_COOLDOWN = 1.4         # пауза между ударами одного монстра, сек
+MONSTER_GROUPS = 6             # сколько кучек появляется за ночь
+MONSTER_GROUP_SIZE = (3, 4)    # сколько монстров в кучке
+MONSTER_SPAWN_DIST = 1000      # не появляются ближе этого расстояния от героя
+MONSTER_STRIDE = 30            # длина шага монстра для анимации
+TREE_REACH = 12       # на каком расстоянии от ствола (в пикселях, считая от края) можно рубить дерево — только «в упор»
+PALMS_ON_BEACH = True # пальмы на пляже (поставь False, чтобы убрать и их)
+DAY_LENGTH = 330      # секунд дня
+NIGHT_LENGTH = 330    # секунд ночи
+DUSK = 40             # сколько секунд длится закат/рассвет (входят в день и в ночь)
+LIGHT_RADIUS = 300    # радиус света вокруг героя ночью
+HERO_CELL = (16, 22)   # размер одного кадра в hero.png (в «пикселях» рисунка)
+HERO_FOOT = 20         # на какой строке кадра заканчиваются ноги
+HERO_SCALE = 3         # во сколько раз увеличить героя (целое число): 3 — совсем маленький, 5 — крупный
+STRIDE = 38          # сколько пикселей проходит герой за один кадр шага (анимация идёт по пройденному пути)
+STEP_FOOT_ROW = 22   # с какой строки (из 32) спрайта героя начинаются ноги — для автоматической анимации шага
 SAVE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "savegame.json")
 INV_SLOTS = 32    # 8 быстрых слотов + рюкзак 8x3
 HOTBAR = 8
@@ -55,7 +124,7 @@ TREE_RADIUS = {"big": 15, "young": 12, "sap": 0, "stump": 9, "oak": 18,
 
 # Новые спрайты (папка assets): дуб, кусты, сундук для окна, самолёт и его салон
 BUSH_SCALE = 1       # во сколько раз увеличить кусты (целое число)
-PLANE_SCALE = 0.62   # размер самолёта на карте
+PLANE_SCALE = 0.50   # размер самолёта на карте
 CHEST_SLOTS = 16     # ячеек в сундуке
 BOX_BASE = 100       # номера ячеек сундука в окне (чтобы не путать с ячейками рюкзака)
 
@@ -85,25 +154,203 @@ def _load_plain(name, alpha=True):
         return None
 
 
-def add_to_list(lst, name, count=1):
-    """Кладёт предмет в список ячеек: сначала к такой же стопке, потом в первую пустую."""
-    for it in lst:
-        if it and it["name"] == name:
-            it["count"] += count
-            return True
+# Пиксельные спрайты палок и камней: '.' — пусто, остальные символы — цвета палитры
+PICKUP_PALETTE = {
+    "d": (60, 38, 22), "m": (112, 76, 42), "l": (160, 116, 66),     # дерево: тёмный, средний, светлый
+    "o": (70, 72, 80), "g": (132, 136, 142), "w": (178, 182, 188),  # камень: контур, серый, блик
+}
+PICKUP_ART = {
+    "stick": [
+        [
+            "..........dd..",
+            "........ddmld.",
+            "......ddmmlld.",
+            "....ddmmlld...",
+            "..ddmmlld.....",
+            ".dmmlld..dd...",
+            ".dlld...dmmd..",
+            "..dd.....dd...",
+        ],
+        [
+            "..dd..........",
+            ".dmmd...dd....",
+            "..dmmd.dmld...",
+            "...dmmddlld...",
+            "....ddmmlld...",
+            "......ddmmld..",
+            "........ddmld.",
+            "..........dd..",
+        ],
+        [
+            ".........dd...",
+            "........dmld..",
+            ".......dmlld..",
+            "..dd..dmmld...",
+            ".dmmddmmld....",
+            "..dmmmmld.....",
+            "...ddmld......",
+            ".....dd.......",
+        ],
+    ],
+    "stone": [
+        [
+            "...oooo...",
+            "..owwggo..",
+            ".owgggggo.",
+            ".ogggggggo",
+            ".oggggggoo",
+            "..oooooo..",
+        ],
+        [
+            "..ooo.....",
+            ".owwgoooo.",
+            "owgggggggo",
+            "ogggggggoo",
+            ".ogggggoo.",
+            "..oooooo..",
+        ],
+        [
+            "....ooo...",
+            "..oowwgo..",
+            ".owggggggo",
+            "ogggggggo.",
+            ".oggggooo.",
+            "..oooo....",
+        ],
+    ],
+}
+
+
+def add_to_list(lst, name, count=1, dur=None):
+    """Кладёт предмет в список ячеек: сначала к такой же стопке, потом в первую пустую.
+    Инструменты (с прочностью dur) в стопки не складываются."""
+    if dur is None and name not in NON_STACKABLE:          # оружие, броня и артефакты в стопки не складываются
+        for it in lst:
+            if it and it["name"] == name and "dur" not in it:
+                it["count"] += count
+                return True
     for i, it in enumerate(lst):
         if it is None:
             lst[i] = {"name": name, "count": count}
+            if dur is not None:
+                lst[i]["dur"] = dur
             return True
     return False
+
+
+def count_item(lst, name):
+    return sum(it["count"] for it in lst if it and it["name"] == name and "dur" not in it)
+
+
+def take_items(lst, name, n):
+    """Убирает n предметов из списка ячеек."""
+    for i, it in enumerate(lst):
+        if n <= 0:
+            break
+        if it and it["name"] == name and "dur" not in it:
+            used = min(n, it["count"])
+            it["count"] -= used
+            n -= used
+            if it["count"] <= 0:
+                lst[i] = None
+    return n <= 0
+
+
+def craftable_materials(inv, recipe):
+    return all(count_item(inv, name) >= n for name, n in recipe["needs"])
+
+
+def craft(inv, recipe):
+    """Крафт: списывает материалы и кладёт результат. Возвращает True, если получилось."""
+    trial = [dict(it) if it else None for it in inv]
+    for name, n in recipe["needs"]:
+        if count_item(trial, name) < n:
+            return False
+        take_items(trial, name, n)
+    if not add_to_list(trial, recipe["name"], 1, recipe.get("dur")):
+        return False
+    inv[:] = trial
+    return True
+
+
+def can_craft(inv, recipe):
+    return craft([dict(it) if it else None for it in inv], recipe)
 
 
 def _clean_slots(raw, n):
     """Проверяет список ячеек из сохранения."""
     raw = list(raw or [])[:n]
     raw += [None] * (n - len(raw))
-    return [{"name": str(it["name"]), "count": int(it["count"])}
-            if isinstance(it, dict) and int(it.get("count", 0)) > 0 else None for it in raw]
+    out = []
+    for it in raw:
+        if isinstance(it, dict) and int(it.get("count", 0)) > 0:
+            slot = {"name": str(it["name"]), "count": int(it["count"])}
+            if it.get("dur") is not None:
+                slot["dur"] = float(it["dur"])
+            out.append(slot)
+        else:
+            out.append(None)
+    return out
+
+
+def _lerp_color(a, b, u):
+    return tuple(int(a[i] + (b[i] - a[i]) * u) for i in range(3))
+
+
+def daylight(t):
+    """По времени игры возвращает (темнота 0..1, цвет «умножения» сцены, фаза, секунд до смены, номер суток)."""
+    cycle = DAY_LENGTH + NIGHT_LENGTH
+    c = t % cycle
+    if c < DAY_LENGTH - DUSK:
+        k = 0.0
+    elif c < DAY_LENGTH:
+        k = (c - (DAY_LENGTH - DUSK)) / DUSK              # закат
+    elif c < cycle - DUSK:
+        k = 1.0
+    else:
+        k = 1.0 - (c - (cycle - DUSK)) / DUSK             # рассвет
+    k = k * k * (3 - 2 * k)                               # плавный переход
+    warm, night = (255, 196, 150), (68, 82, 148)
+    if k < 0.5:
+        color = _lerp_color((255, 255, 255), warm, k / 0.5)
+    else:
+        color = _lerp_color(warm, night, (k - 0.5) / 0.5)
+    if c < DAY_LENGTH:
+        phase, left = "DAY", DAY_LENGTH - c
+    else:
+        phase, left = "NIGHT", cycle - c
+    return k, color, phase, left, int(t // cycle) + 1
+
+
+def make_light(radius):
+    """Мягкое пятно света вокруг героя (добавляется к тёмному слою ночи)."""
+    surf = pygame.Surface((radius * 2, radius * 2))
+    surf.fill((0, 0, 0))
+    for r in range(radius, 0, -3):
+        b = (1 - r / radius) ** 1.4
+        pygame.draw.circle(surf, (int(255 * b), int(240 * b), int(200 * b)), (radius, radius), r)
+    return surf
+
+
+def make_walk_frames(base, side):
+    """Анимация шага из одного кадра героя: ноги по очереди поднимаются, тело слегка подпрыгивает.
+    Работает, когда готовой Walk.png нет."""
+    w, h = base.get_size()
+    top = STEP_FOOT_ROW * PS
+    frames = []
+    # (подъём левой ноги, подъём правой ноги, сдвиг ног вбок, подпрыгивание) в пикселях исходника
+    for lift_l, lift_r, shift, hop in ((2, 0, 1, 0), (0, 0, 0, 1), (0, 2, -1, 0), (0, 0, 0, 1)):
+        f = pygame.Surface((w, h), pygame.SRCALPHA)
+        f.blit(base.subsurface((0, 0, w, top)), (0, -hop * PS))
+        if side:                                   # вид сбоку: ноги качаются вперёд-назад
+            legs = base.subsurface((0, top, w, h - top))
+            f.blit(legs, (shift * PS, top - (hop + (1 if shift else 0)) * PS))
+        else:                                      # вид спереди/сзади: ноги шагают по очереди
+            half = w // 2
+            for x0, x1, lift in ((0, half, lift_l), (half, w, lift_r)):
+                f.blit(base.subsurface((x0, top, x1 - x0, h - top)), (x0, top - (hop + lift) * PS))
+        frames.append(f)
+    return frames
 
 
 def _flip(surf):
@@ -132,6 +379,33 @@ class Sprites:
                 "left": [_cut(walk, i * 32, 64, 32, 32) for i in range(n)],
             }
             self.walk["right"] = [_flip(s) for s in self.walk["left"]]
+        if self.walk is None:                      # Walk.png нет — собираем шаг из кадров стояния
+            self.walk = {d: make_walk_frames(self.idle[d][0], side=(d == "left")) for d in ("down", "up", "left")}
+            self.walk["right"] = [_flip(s) for s in self.walk["left"]]
+
+        # Размеры/опорная точка героя (для старого героя из Idle.png)
+        self.foot_y = 26 * PS
+        self.shadow_w = 40
+        self.portrait = [pygame.transform.scale(f, (f.get_width() * 2, f.get_height() * 2)) for f in self.idle["down"]]
+        self.portrait_foot = 26 * PS * 2
+
+        # Новый герой: hero.png — 3 кадра шага x 4 направления (вниз, вверх, влево, вправо).
+        # Если файла нет, остаётся прежний герой.
+        hero = _load_plain("hero.png")
+        cw, ch = HERO_CELL
+        if hero is not None and hero.get_size() == (cw * 3, ch * 4):
+            def cells(row, k):
+                return [pygame.transform.scale(hero.subsurface((c * cw, row * ch, cw, ch)).copy(), (cw * k, ch * k))
+                        for c in range(3)]
+            dirs = ("down", "up", "left", "right")
+            game = {d: cells(r, HERO_SCALE) for r, d in enumerate(dirs)}
+            self.idle = {d: [f[0]] * 4 for d, f in game.items()}
+            self.walk = {d: [f[0], f[1], f[0], f[2]] for d, f in game.items()}   # шаг: стоя, левая, стоя, правая
+            self.foot_y = HERO_FOOT * HERO_SCALE
+            self.shadow_w = HERO_SCALE * 9 + 2
+            big = cells(0, 9)
+            self.portrait = [big[0]] * 4
+            self.portrait_foot = HERO_FOOT * 9
 
         # Коровы (смотрят влево), 4 кадра по 32x32
         self.cow = {}
@@ -182,6 +456,61 @@ class Sprites:
                         self.bush[r["kind"]].append(img)
             except (OSError, ValueError, KeyError, pygame.error):
                 self.bush = {"tropic": [], "meadow": []}
+        self.pickup = {}
+        for kind, variants in PICKUP_ART.items():
+            self.pickup[kind] = []
+            for rows in variants:
+                w, h = max(len(r) for r in rows), len(rows)
+                surf = pygame.Surface((w, h), pygame.SRCALPHA)
+                for y, row in enumerate(rows):
+                    for x, ch in enumerate(row):
+                        if ch != ".":
+                            surf.set_at((x, y), PICKUP_PALETTE[ch] + (255,))
+                self.pickup[kind].append(pygame.transform.scale(surf, (w * 3, h * 3)))
+        load_item_icons()
+        stick_src, stone_src = _ICON_SRC.get(STICK), _ICON_SRC.get(STONE)
+        if stick_src is not None:                      # палка с земли — присланный спрайт (3 поворота)
+            self.pickup["stick"] = [stick_src, pygame.transform.flip(stick_src, True, False),
+                                    pygame.transform.rotate(stick_src, 90)]
+        if stone_src is not None:                      # камень с земли — уменьшенный присланный спрайт
+            sw, sh = stone_src.get_size()
+            big = pygame.transform.smoothscale(stone_src, (36, max(1, round(sh * 36 / sw))))
+            small = pygame.transform.smoothscale(stone_src, (28, max(1, round(sh * 28 / sw))))
+            self.pickup["stone"] = [big, pygame.transform.flip(big, True, False), small]
+        self.monsters = None
+        sheet = _load_plain("monsters.png")                    # 8 монстров: по 3 кадра шага в 4 стороны (кадр 32x48)
+        if MONSTERS_ENABLED and sheet is not None and sheet.get_size() == (384, 384):
+            fw, fh, k = 32, 48, MONSTER_SCALE
+            self.monsters = []
+            for n in range(8):
+                bx, by = (n % 4) * 96, (n // 4) * 192
+                frames, feet = {}, 0
+                for r, d in enumerate(("down", "left", "right", "up")):
+                    row = []
+                    for c in range(3):
+                        f = sheet.subsurface((bx + c * fw, by + r * fh, fw, fh)).copy()
+                        feet = max(feet, f.get_bounding_rect().bottom)      # самая нижняя точка ног
+                        row.append(pygame.transform.scale(f, (fw * k, fh * k)))
+                    frames[d] = row
+                self.monsters.append({"frames": frames, "foot": feet * k, "cycle": (1, 0, 1, 2), "stand": 1, "shadow": True})
+        self.boulder = None
+        if stone_src is not None:                      # валун — крупный присланный камень
+            sw, sh = stone_src.get_size()
+            self.boulder = pygame.transform.smoothscale(stone_src, (BOULDER_WIDTH, max(1, round(sh * BOULDER_WIDTH / sw))))
+        load_item_atlas()                                           # иконки оружия, брони, артефактов, зелий
+        self.mon_sets = {"night": self.monsters or []}
+        z = _load_plain("mon_zombie.png")
+        if z is not None and z.get_size() == (288, 256):
+            self.mon_sets["zombie"] = [cut_monster_set(z, 32, 64, 0, 0, 3, ZOMBIE_SCALE),
+                                       cut_monster_set(z, 32, 64, 96, 0, 3, BIG_ZOMBIE_SCALE)]
+        g = _load_plain("mon_goblin.png")
+        if g is not None and g.get_size() == (240, 320):
+            self.mon_sets["goblin"] = [cut_monster_set(g, 80, 80, 0, 0, 3, GOBLIN_SCALE, shadow=False)]
+        bl = _load_plain("mon_bull.png")
+        if bl is not None and bl.get_size() == (400, 480):
+            self.mon_sets["bull"] = [cut_monster_set(bl, 100, 120, 0, 0, 4, BULL_SCALE, cycle=(0, 1, 2, 3), stand=0, shadow=False)]
+        self.dungeon_sheet = _load_plain("dungeon_tiles.png")
+        self.entrance_img = make_entrance_img(self.dungeon_sheet) if self.dungeon_sheet is not None else None
         self.chest_ui = _load_plain("chest_ui.png")
         plane = _load_plain("plane.png")
         self.plane = None
@@ -311,12 +640,162 @@ class Tree:
                            int(self.y - img.get_height() - cam[1])))
 
 
+# ---------- оружие, броня, артефакты и зелья ----------
+NIGHT_MONSTER_HP = 70               # здоровье ночных монстров на острове
+ZOMBIE_SCALE, BIG_ZOMBIE_SCALE, GOBLIN_SCALE, BULL_SCALE = 1.5, 2.0, 2.2, 1.8    # размеры врагов подземелья
+FACE_VEC = {"down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0)}
+FISTS = (4, 46, 0.45)                       # кулаки: урон, дальность удара (px), пауза между ударами (с)
+WEAPONS = {                                 # название: урон, дальность, пауза, ступень (для добычи из сундуков)
+    "Копьё": {"dmg": 14, "reach": 92, "cd": 0.75, "tier": 0},
+    "Каменный меч": {"dmg": 18, "reach": 64, "cd": 0.50, "tier": 0},
+    "Ржавый кинжал": {"dmg": 10, "reach": 48, "cd": 0.32, "tier": 1},
+    "Железный меч": {"dmg": 24, "reach": 66, "cd": 0.50, "tier": 1},
+    "Стальной меч": {"dmg": 32, "reach": 68, "cd": 0.50, "tier": 2},
+    "Сабля": {"dmg": 36, "reach": 84, "cd": 0.55, "tier": 2},
+    "Катана": {"dmg": 46, "reach": 82, "cd": 0.45, "tier": 3},
+    "Ледяной меч": {"dmg": 50, "reach": 68, "cd": 0.50, "tier": 3},
+    "Рубиновый меч": {"dmg": 58, "reach": 66, "cd": 0.50, "tier": 4},
+    "Огненный меч": {"dmg": 66, "reach": 74, "cd": 0.55, "tier": 4},
+    "Мифриловый меч": {"dmg": 76, "reach": 78, "cd": 0.50, "tier": 5},
+    "Кровавый клинок": {"dmg": 90, "reach": 82, "cd": 0.60, "tier": 5},
+    "Радужный клинок": {"dmg": 110, "reach": 80, "cd": 0.55, "tier": 6},
+}
+TOOL_WEAPONS = {AXE: (14, 56, 0.60), PICKAXE: (11, 52, 0.60)}   # инструментами тоже можно драться
+
+ARMOR_TIERS = ["Кожаный", "Железный", "Стальной", "Мифриловый", "Золотой", "Тёмный"]
+_TIER_FORMS = {"Кожаный": ("Кожаный", "Кожаные"), "Железный": ("Железный", "Железные"),
+               "Стальной": ("Стальной", "Стальные"), "Мифриловый": ("Мифриловый", "Мифриловые"),
+               "Золотой": ("Золотой", "Золотые"), "Тёмный": ("Тёмный", "Тёмные")}
+_PART_NAMES = ["шлем", "нагрудник", "набедренник", "сапоги", "перчатки", "щит"]
+_PART_SLOTS = ["helmet", "chest", "legs", "boots", "gloves", "shield"]
+_ARMOR_VALUES = [                           # по ступеням: шлем, нагрудник, набедренник, сапоги, перчатки, щит (0 — нет такого)
+    (2, 4, 3, 2, 1, 0), (4, 8, 6, 4, 3, 6), (6, 12, 9, 6, 4, 0),
+    (9, 16, 12, 8, 6, 10), (12, 22, 16, 11, 8, 14), (16, 28, 21, 14, 11, 18)]
+ARMOR = {}                                  # название: слот, защита, ступень
+for _r, _t in enumerate(ARMOR_TIERS):
+    for _c, _p in enumerate(_PART_NAMES):
+        if _ARMOR_VALUES[_r][_c] > 0:
+            _form = _TIER_FORMS[_t][1 if _p in ("сапоги", "перчатки") else 0]
+            ARMOR["%s %s" % (_form, _p)] = {"slot": _PART_SLOTS[_c], "armor": _ARMOR_VALUES[_r][_c], "tier": _r}
+
+ARTIFACTS = {                               # dmg — доля урона, hp — здоровье, regen — HP в секунду
+    "Кристалл ярости": {"dmg": 0.25}, "Клык дракона": {"dmg": 0.40}, "Алый кристалл": {"dmg": 0.15, "hp": 20},
+    "Синий кристалл": {"hp": 40}, "Яйцо дракона": {"hp": 80}, "Перо феникса": {"regen": 1.5},
+    "Рог единорога": {"regen": 3.0}, "Глаз бездны": {"dmg": 0.20, "regen": 2.0}, "Кристалл жизни": {"hp": 60, "regen": 1.0},
+}
+POTIONS = {
+    "Лечебное зелье": {"heal": 60}, "Большое лечебное зелье": {"heal": 150},
+    "Зелье регенерации": {"regen": 4.0, "secs": 15}, "Зелье силы": {"power": 0.5, "secs": 60},
+}
+EQUIP_SLOTS = ["helmet", "chest", "legs", "art", "gloves", "boots", "shield", "art"]   # слева 4 и справа 4 ячейки
+EQUIP_BASE = 200
+EQUIP_LABELS = {"helmet": "HEAD", "chest": "BODY", "legs": "LEGS", "boots": "FEET", "gloves": "HANDS",
+                "shield": "SHIELD", "art": "ARTIFACT"}
+NON_STACKABLE = set(WEAPONS) | set(ARMOR) | set(ARTIFACTS)   # такие предметы не складываются в стопки
+LOOT_TIERS = {1: ((1, 2), (0, 1)), 2: ((2, 3, 4), (1, 2, 3)), 3: ((4, 5, 6), (3, 4, 5))}   # ступени (оружие, броня) по уровням
+
+
+def equip_accepts(slot_index, name):
+    """Можно ли положить предмет в ячейку экипировки."""
+    slot = EQUIP_SLOTS[slot_index]
+    if name in ARMOR:
+        return ARMOR[name]["slot"] == slot
+    if name in ARTIFACTS:
+        return slot == "art"
+    return False
+
+
+def roll_loot(rng, depth, boss=False):
+    """Добыча для сундука подземелья (список предметов {name, count})."""
+    wt, at = LOOT_TIERS[depth]
+    items = []
+
+    def add(name, count=1):
+        items.append({"name": name, "count": count})
+
+    def weapon(tiers):
+        return rng.choice([n for n, w in WEAPONS.items() if w["tier"] in tiers])
+
+    def armor(tiers):
+        return rng.choice([n for n, a in ARMOR.items() if a["tier"] in tiers])
+
+    if boss:                                # награда за босса
+        add(weapon(wt[-2:]))
+        add(armor(at[-2:]))
+        add(armor(at[-2:]))
+        add(rng.choice(list(ARTIFACTS)))
+        add("Большое лечебное зелье", 2)
+        add(rng.choice(["Зелье силы", "Зелье регенерации"]))
+        return items
+    for _ in range(rng.randint(2, 4)):
+        roll = rng.random()
+        if roll < 0.28:
+            add(rng.choice(["Лечебное зелье"] * 3 + ["Зелье регенерации", "Зелье силы"]
+                           + (["Большое лечебное зелье"] if depth > 1 else [])))
+        elif roll < 0.48:
+            add(weapon(wt))
+        elif roll < 0.74:
+            add(armor(at))
+        elif roll < 0.82:
+            add(rng.choice(list(ARTIFACTS)))
+        else:
+            add(rng.choice([STICK, STONE, "Кокос", "Дерево"]), rng.randint(2, 5))
+    return items
+
+
+def cut_monster_set(sheet, fw, fh, ox, oy, ncols, scale, cycle=(1, 0, 1, 2), stand=1, shadow=True):
+    """Режет лист монстра на кадры: строки — вниз/влево/вправо/вверх, колонки — кадры шага."""
+    frames, feet = {}, 0
+    for r, d in enumerate(("down", "left", "right", "up")):
+        row = []
+        for c in range(ncols):
+            f = sheet.subsurface((ox + c * fw, oy + r * fh, fw, fh)).copy()
+            feet = max(feet, f.get_bounding_rect().bottom)
+            row.append(pygame.transform.scale(f, (round(fw * scale), round(fh * scale))))
+        frames[d] = row
+    return {"frames": frames, "foot": round(feet * scale), "cycle": cycle, "stand": stand, "shadow": shadow}
+
+
+def load_item_atlas():
+    """Иконки оружия, брони, артефактов и зелий из items2.png (+ items2.json с их положением)."""
+    atlas, path = _load_plain("items2.png"), os.path.join(ASSET_DIR, "items2.json")
+    if atlas is None or not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for name, (x, y, w, h) in json.load(f).items():
+                _ICON_SRC[name] = atlas.subsurface((x, y, w, h)).copy()
+    except (OSError, ValueError, pygame.error):
+        pass
+
+
+class Pickup:
+    """Палка или камень, лежащие на земле (подбираются клавишей E)."""
+    def __init__(self, kind, x, y, variant=0):
+        self.kind, self.x, self.y, self.variant = kind, x, y, variant
+
+    def draw(self, surface, cam, sprites):
+        img = sprites.pickup[self.kind][self.variant % len(sprites.pickup[self.kind])]
+        surface.blit(img, (int(self.x - img.get_width() / 2 - cam[0]), int(self.y - img.get_height() / 2 - cam[1])))
+
+
+class Boulder:
+    """Большой валун: преграда, которую разбивает кирка (даёт камни)."""
+    radius = 26
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def draw(self, surface, cam, sprites):
+        img = sprites.boulder
+        surface.blit(img, (int(self.x - img.get_width() / 2 - cam[0]), int(self.y - img.get_height() + 10 - cam[1])))
+
+
 class Chest:
     def __init__(self, x, y):
         self.x, self.y, self.open = x, y, False
         # внутри сундука с самого начала лежат припасы
-        self.items = [{"name": "Дерево", "count": 4}, {"name": "Камень", "count": 3},
-                      {"name": "Кокос", "count": 3}] + [None] * (CHEST_SLOTS - 3)
+        self.items = [{"name": "Дерево", "count": 4}, {"name": "Кокос", "count": 3}] + [None] * (CHEST_SLOTS - 2)
 
     def draw(self, surface, cam, sprites):
         img = sprites.chest_open if self.open else sprites.chest_closed
@@ -378,7 +857,7 @@ class PlaneInterior:
         dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
         length = math.hypot(dx, dy)
-        world.moving = bool(length)
+        old = (self.px, self.py)
         if length:
             dx, dy = dx / length, dy / length
             speed = world.speed * 0.8 * (1.55 if running and world.stamina > 0 else 1)
@@ -391,9 +870,52 @@ class PlaneInterior:
                 world.face = "left" if dx < 0 else "right"
             else:
                 world.face = "up" if dy < 0 else "down"
-        world.anim += dt * ((11 if running else 8) if world.moving else 2.5)
+        moved = math.hypot(self.px - old[0], self.py - old[1])
+        world.moving = moved > 0.01
+        if world.moving:
+            world.walk_phase += moved / STRIDE
+        else:
+            world.walk_phase = 0.0
+            world.anim += dt * 2.5
         world.floats = [f for f in world.floats if (f.__setitem__(3, f[3] - dt) or f[3] > 0)]
         world.hint = "E — выйти из самолёта" if self.at_exit() else ""
+        for item in list(world.pending_entry):      # монстры, пришедшие в самолёт следом за героем
+            item[0] -= dt
+            if item[0] <= 0:
+                world.pending_entry.remove(item)
+                self.place_monster(world, item[1])
+        for m in world.inside_monsters:
+            self.update_monster(m, dt, world)
+        world.inside_monsters = [m for m in world.inside_monsters if m.alpha > 0 and m.hp > 0]
+
+    def place_monster(self, world, m):
+        bx, by = self.to_screen(*self.SPAWN)
+        x, y = bx, by
+        for _ in range(20):
+            tx, ty = bx + random.uniform(-30, 30), by + random.uniform(-14, 14)
+            if self.can_stand(tx, ty):
+                x, y = tx, ty
+                break
+        m.x, m.y, m.state, m.cool, m.inside = x, y, "chase", 0.9, True
+        world.inside_monsters.append(m)
+
+    def update_monster(self, m, dt, world):
+        m.apply_knock(dt, self.can_stand)
+        if m.leaving:
+            m.alpha -= 255 * dt / 2.5
+            m.moving = False
+            return
+        dx, dy = self.px - m.x, self.py - m.y
+        d = math.hypot(dx, dy)
+        reach = m.hit_range * self.scale
+        m.cool -= dt
+        if d > reach - 6:
+            m.move_dir(dx, dy, m.speed * 0.8, dt, self.can_stand)
+        else:
+            m.moving = False
+            m.look(dx, dy)
+        if d <= reach and m.cool <= 0:
+            m.cool = MONSTER_COOLDOWN if world.hurt_player(m.damage) else 0.3
 
     def interact(self, world):
         if self.at_exit():
@@ -402,8 +924,642 @@ class PlaneInterior:
     def draw(self, world):
         world.screen.fill((0, 0, 0))
         world.screen.blit(self.img, (self.ox, self.oy))
-        world.draw_player_at(self.px, self.py)
+        items = [(self.py, lambda: world.draw_player_at(self.px, self.py))]
+        for m in world.inside_monsters:
+            items.append((m.y, lambda o=m: o.draw(world.screen, world.sprites, (0, 0))))
+        for _, fn in sorted(items, key=lambda it: it[0]):
+            fn()
         world.draw_overlay((0, 0))
+
+
+class Monster:
+    """Враг: ночной монстр острова, зомби или скелет подземелья, босс. Бродит рядом с «домом»,
+    заметив героя, преследует и бьёт. Здоровье, урон и скорость задаются при создании."""
+    def __init__(self, kind, x, y, hp=NIGHT_MONSTER_HP, damage=None, sheet="night", speed=None,
+                 radius=22, aggro=MONSTER_AGGRO, ai="melee", name="", boss=False):
+        self.kind, self.sheet = kind, sheet
+        self.x, self.y = float(x), float(y)       # точка под ногами
+        self.home = (float(x), float(y))
+        self.face = "down"
+        self.hp = self.max_hp = float(hp)
+        self.damage = MONSTER_DAMAGE if damage is None else damage
+        self.speed = speed if speed is not None else random.uniform(*MONSTER_SPEED)
+        self.radius, self.aggro, self.ai, self.name, self.boss = radius, aggro, ai, name, boss
+        self.hit_range = radius + 38 if boss else MONSTER_HIT_RANGE
+        self.state = "wander"                     # wander — бродит, chase — преследует героя
+        self.dir = (0.0, 0.0)
+        self.turn_t = 0.0
+        self.cool = random.uniform(0.5, 1.2)      # пауза до следующего удара
+        self.phase = 0.0
+        self.moving = False
+        self.alpha = 255                          # на рассвете монстры растворяются
+        self.leaving = False
+        self.inside = False                       # True — находится в салоне самолёта
+        self.stuck = 0.0
+        self.uid = None
+        self.lost = 0.0                           # сколько секунд не видит героя (подземелье)
+        self.kx = self.ky = 0.0                   # отбрасывание после удара
+        self.hit_t = 0.0
+        self.charge_cd, self.charge_t, self.windup, self.cx, self.cy = 4.0, 0.0, 0.0, 0.0, 0.0   # рывок быка
+
+    def look(self, dx, dy):
+        if abs(dx) > abs(dy):
+            self.face = "left" if dx < 0 else "right"
+        else:
+            self.face = "up" if dy < 0 else "down"
+
+    def apply_knock(self, dt, free):
+        """Отбрасывание после удара героя и таймер вспышки."""
+        if self.kx or self.ky:
+            nx, ny = self.x + self.kx * dt, self.y + self.ky * dt
+            if free(nx, ny):
+                self.x, self.y = nx, ny
+            f = max(0.0, 1 - 9 * dt)
+            self.kx *= f
+            self.ky *= f
+            if abs(self.kx) + abs(self.ky) < 8:
+                self.kx = self.ky = 0.0
+        self.hit_t = max(0.0, self.hit_t - dt)
+
+    def move_dir(self, dx, dy, speed, dt, free):
+        """Шаг в сторону (dx, dy); если путь закрыт — пробует обойти препятствие."""
+        length = math.hypot(dx, dy)
+        if length < 1e-6:
+            self.moving = False
+            return
+        if self.stuck > 0.5:                      # застрял — на мгновение идёт в случайную сторону
+            a = random.uniform(0, math.tau)
+            dx, dy, length, self.stuck = math.cos(a), math.sin(a), 1.0, 0.25
+        dx, dy = dx / length, dy / length
+        for off in (0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9):
+            c, s = math.cos(off), math.sin(off)
+            vx, vy = dx * c - dy * s, dx * s + dy * c
+            nx, ny = self.x + vx * speed * dt, self.y + vy * speed * dt
+            if free(nx, ny):
+                self.phase += math.hypot(nx - self.x, ny - self.y) / MONSTER_STRIDE
+                self.x, self.y = nx, ny
+                self.moving = True
+                self.stuck = max(0.0, self.stuck - dt)
+                self.look(vx, vy)
+                return
+        self.moving = False
+        self.stuck += dt
+
+    def wander(self, dt, free):
+        self.turn_t -= dt
+        if self.turn_t <= 0:
+            self.turn_t = random.uniform(1.5, 3.5)
+            if random.random() < 0.4:
+                self.dir = (0.0, 0.0)
+            else:
+                a = random.uniform(0, math.tau)
+                self.dir = (math.cos(a), math.sin(a))
+            if math.hypot(self.x - self.home[0], self.y - self.home[1]) > 230:     # слишком далеко от кучки — назад
+                self.dir = (self.home[0] - self.x, self.home[1] - self.y)
+        if self.dir != (0.0, 0.0):
+            self.move_dir(self.dir[0], self.dir[1], 45, dt, free)
+        else:
+            self.moving = False
+
+    def draw(self, surface, sprites, cam):
+        data = sprites.mon_sets[self.sheet][self.kind]
+        frames = data["frames"][self.face]
+        cyc = data["cycle"]
+        img = frames[cyc[int(self.phase) % len(cyc)]] if self.moving else frames[data["stand"]]
+        if self.alpha < 255 or self.hit_t > 0:
+            img = img.copy()
+            if self.alpha < 255:
+                img.set_alpha(max(0, int(self.alpha)))
+            if self.hit_t > 0:                    # короткая белая вспышка при ударе
+                img.fill((90, 90, 90), special_flags=pygame.BLEND_RGB_ADD)
+        sx, sy = self.x - cam[0], self.y - cam[1]
+        if data.get("shadow", True):
+            sw = img.get_width() * 0.55
+            pygame.draw.ellipse(surface, (18, 26, 22), (sx - sw / 2, sy - 7, sw, 14))
+        surface.blit(img, (int(sx - img.get_width() / 2), int(sy - data["foot"])))
+        if 0 < self.hp < self.max_hp and not self.boss:        # полоска здоровья над раненым врагом
+            bw = 46
+            bx, by = int(sx - bw / 2), int(sy - data["foot"] - 10)
+            pygame.draw.rect(surface, (20, 14, 14), (bx - 1, by - 1, bw + 2, 7))
+            pygame.draw.rect(surface, (200, 50, 45), (bx, by, int(bw * self.hp / self.max_hp), 5))
+
+
+# ---------- подземелье ----------
+TILE = 64                       # размер клетки на экране (клетка в тайлсете 32x32, увеличивается вдвое)
+DG_W, DG_H = 150, 110           # размер уровня в клетках (9600 x 7040 пикселей)
+DG_THEMES = [                   # колонка стен в тайлсете, пол (колонка, строка), цвет полумрака, название
+    {"wall": 0, "floor": (6, 8), "ambient": (150, 152, 178), "name": "КАМЕННЫЕ ПЕЩЕРЫ"},
+    {"wall": 3, "floor": (7, 8), "ambient": (112, 150, 124), "name": "ЗАМШЕЛЫЕ ЗАЛЫ"},
+    {"wall": 6, "floor": (8, 8), "ambient": (160, 108, 108), "name": "КРОВАВЫЕ ЧЕРТОГИ"},
+]
+DG_ENEMIES = {                  # ключ: лист, вид, здоровье, урон, скорость, дальность обзора, радиус
+    "zombie_small": ("zombie", 0, 45, 6, 105, 380, 20),
+    "zombie_big": ("zombie", 1, 110, 10, 85, 420, 26),
+    "night": ("night", None, 95, 10, 140, 450, 22),
+}
+DG_SCALE = {1: (1.0, 0), 2: (1.7, 4), 3: (2.6, 8)}       # на каждом уровне враги живучее и бьют сильнее
+BOSSES = {
+    2: {"name": "КОРОЛЬ ГОБЛИНОВ", "sheet": "goblin", "hp": 1300, "damage": 15, "speed": 105, "radius": 62, "ai": "melee"},
+    3: {"name": "БЫК-ДЕМОН", "sheet": "bull", "hp": 3000, "damage": 30, "speed": 125, "radius": 70, "ai": "bull"},
+}
+
+
+class DungeonArt:
+    """Тайлы подземелья из dungeon_tiles.png."""
+    def __init__(self, sheet):
+        def tile(c, r, flip=(False, False)):
+            t = pygame.transform.scale(sheet.subsurface((c * 32, r * 32, 32, 32)), (TILE, TILE))
+            return pygame.transform.flip(t, flip[0], flip[1]) if (flip[0] or flip[1]) else t
+        self.wall, self.floor = [], []
+        for th in DG_THEMES:
+            c = th["wall"]
+            self.wall.append({"face": tile(c, 0), "face2": tile(c + 1, 0), "mass": tile(c + 2, 0),
+                              "deco": [tile(c + 1, 1), tile(c, 2), tile(c + 2, 1)]})
+            fc, fr = th["floor"]
+            self.floor.append([tile(fc, fr), tile(fc, fr, (True, False)), tile(fc, fr, (False, True)), tile(fc, fr, (True, True))])
+        self.stairs_down = tile(0, 3)
+        self.stairs_up = tile(1, 3)
+
+    def tile_at(self, lv, tx, ty):
+        t = lv.depth - 1
+        if lv.grid[ty][tx] == 0:
+            return self.floor[t][(tx * 7 + ty * 13) % 4]
+        near = False
+        for ny in range(max(0, ty - 1), min(DG_H, ty + 2)):
+            for nx in range(max(0, tx - 1), min(DG_W, tx + 2)):
+                if lv.grid[ny][nx] == 0:
+                    near = True
+        w = self.wall[t]
+        if not near:
+            return w["mass"]
+        h = (tx * 73856093 ^ ty * 19349663) % 100
+        if h < 4:
+            return w["deco"][h % len(w["deco"])]
+        return w["face"] if h % 2 else w["face2"]
+
+
+class DungeonLevel:
+    """Один уровень: комнаты и коридоры, враги, сундуки, лестницы и (на 2 и 3 уровнях) босс."""
+    def __init__(self, depth, seed, saved=None, counts=None):
+        self.depth = depth
+        counts = counts or {}
+        rng = random.Random(seed * 7919 + depth * 104729)
+        self.grid = [[1] * DG_W for _ in range(DG_H)]
+        self.dead_uids = set()
+        self.enemies, self.chests = [], []
+        self.boss, self.boss_dead = None, False
+        self._rooms(rng)
+        self._corridors(rng)
+        self._populate(rng, counts)
+        if saved:
+            self.apply_saved(saved)
+
+    def _set(self, x, y):
+        if 1 <= x < DG_W - 1 and 1 <= y < DG_H - 1:
+            self.grid[y][x] = 0
+
+    def _carve(self, x, y, w, h):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self._set(xx, yy)
+
+    def _rooms(self, rng):
+        start = (4, rng.randint(8, DG_H - 18), 10, 9)
+        boss = (DG_W - 28, rng.randint(8, DG_H - 24), 22, 16)
+        rooms = [start, boss]
+
+        def ok(r):
+            x, y, w, h = r
+            return all(x + w + 3 <= o[0] or o[0] + o[2] + 3 <= x or y + h + 3 <= o[1] or o[1] + o[3] + 3 <= y
+                       for o in rooms)
+        tries = 0
+        while len(rooms) < 48 and tries < 1500:
+            tries += 1
+            w, h = rng.randint(7, 15), rng.randint(6, 12)
+            r = (rng.randint(3, DG_W - w - 4), rng.randint(3, DG_H - h - 4), w, h)
+            if ok(r):
+                rooms.append(r)
+        self.rooms = rooms
+        for x, y, w, h in rooms:
+            self._carve(x, y, w, h)
+
+    def _hline(self, y, xa, xb):
+        for x in range(min(xa, xb), max(xa, xb) + 1):
+            for dy in (-1, 0, 1):
+                self._set(x, y + dy)
+
+    def _vline(self, x, ya, yb):
+        for y in range(min(ya, yb), max(ya, yb) + 1):
+            for dx in (-1, 0, 1):
+                self._set(x + dx, y)
+
+    def _corridors(self, rng):
+        rooms = self.rooms
+
+        def center(r):
+            return r[0] + r[2] // 2, r[1] + r[3] // 2
+        order = sorted(range(len(rooms)), key=lambda i: center(rooms[i])[0])
+        links = []
+        for k in range(1, len(order)):                  # каждая комната соединена с ближайшей из предыдущих
+            a = order[k]
+            ax, ay = center(rooms[a])
+            b = min(order[:k], key=lambda j: (center(rooms[j])[0] - ax) ** 2 + (center(rooms[j])[1] - ay) ** 2)
+            links.append((a, b))
+        for _ in range(10):                             # несколько лишних проходов — получаются петли
+            a, b = rng.sample(range(len(rooms)), 2)
+            links.append((a, b))
+        for a, b in links:
+            (x1, y1), (x2, y2) = center(rooms[a]), center(rooms[b])
+            if rng.random() < 0.5:
+                self._hline(y1, x1, x2)
+                self._vline(x2, y1, y2)
+            else:
+                self._vline(x1, y1, y2)
+                self._hline(y2, x1, x2)
+
+    def _populate(self, rng, counts):
+        rooms = self.rooms
+        sx, sy, sw, sh = rooms[0]
+        bx, by, bw, bh = rooms[1]
+        self.up = (sx + 1, sy + sh // 2)                                        # лестница наверх у входа
+        self.down = (bx + bw - 2, by + bh // 2) if self.depth < 3 else None     # лестница вниз за боссом
+        hp_mult, dmg_add = DG_SCALE[self.depth]
+        uid = 0
+        for ri, (x, y, w, h) in enumerate(rooms):
+            if ri == 0:
+                continue                                                         # первая комната — безопасная
+            n = max(3, min(9, w * h // 26))
+            if ri == 1:
+                n = 9 if self.depth == 1 else 6
+            for _ in range(n):
+                tx, ty = rng.randint(x + 1, x + w - 2), rng.randint(y + 1, y + h - 2)
+                roll = rng.random()
+                key = "zombie_small" if roll < 0.42 else ("zombie_big" if roll < 0.70 else "night")
+                sheet, kind, hp, dmg, spd, aggro, rad = DG_ENEMIES[key]
+                if kind is None:
+                    kind = rng.randrange(8)
+                if counts.get(sheet, 0) <= kind:                                 # нет такого листа — берём ночного монстра
+                    sheet, kind, hp, dmg, spd, aggro, rad = DG_ENEMIES["night"]
+                    kind = rng.randrange(8)
+                    if counts.get(sheet, 0) <= kind:
+                        continue
+                m = Monster(kind, (tx + 0.5) * TILE, (ty + 0.9) * TILE, hp=hp * hp_mult, damage=dmg + dmg_add,
+                            sheet=sheet, speed=spd, radius=rad, aggro=aggro)
+                m.uid = uid
+                uid += 1
+                self.enemies.append(m)
+            if ri != 1 and rng.random() < 0.45:
+                tx, ty = rng.randint(x + 1, x + w - 2), rng.randint(y + 1, y + h - 2)
+                c = Chest((tx + 0.5) * TILE, (ty + 0.95) * TILE)
+                c.items = (roll_loot(rng, self.depth) + [None] * CHEST_SLOTS)[:CHEST_SLOTS]
+                self.chests.append(c)
+        cfg = BOSSES.get(self.depth)
+        if cfg and counts.get(cfg["sheet"], 0) > 0:
+            boss = Monster(0, (bx + bw // 2 + 2) * TILE, (by + bh // 2 + 0.9) * TILE, hp=cfg["hp"], damage=cfg["damage"],
+                           sheet=cfg["sheet"], speed=cfg["speed"], radius=cfg["radius"], aggro=900, ai=cfg["ai"],
+                           name=cfg["name"], boss=True)
+            boss.uid = "boss"
+            self.enemies.append(boss)
+            self.boss = boss
+
+    # ----- состояние для сохранения -----
+    def to_save(self):
+        return {"dead": list(self.dead_uids), "boss_dead": self.boss_dead,
+                "chests": [{"x": c.x, "y": c.y, "open": c.open, "items": c.items} for c in self.chests]}
+
+    def apply_saved(self, s):
+        self.dead_uids = set(s.get("dead", []))
+        self.enemies = [m for m in self.enemies if m.uid not in self.dead_uids]
+        self.boss_dead = bool(s.get("boss_dead"))
+        if self.boss_dead or "boss" in self.dead_uids:
+            self.boss = None
+        if "chests" in s:
+            chests = []
+            for cd in s["chests"]:
+                c = Chest(float(cd["x"]), float(cd["y"]))
+                c.open = bool(cd.get("open"))
+                c.items = _clean_slots(cd.get("items", []), CHEST_SLOTS)
+                chests.append(c)
+            self.chests = chests
+
+    # ----- геометрия -----
+    def solid_px(self, x, y):
+        tx, ty = int(x // TILE), int(y // TILE)
+        return tx < 0 or ty < 0 or tx >= DG_W or ty >= DG_H or self.grid[ty][tx] == 1
+
+    def free(self, x, y):
+        """Можно ли стоять ногами в точке (x, y)."""
+        return not (self.solid_px(x - 11, y) or self.solid_px(x + 11, y)
+                    or self.solid_px(x - 11, y - 8) or self.solid_px(x + 11, y - 8))
+
+    def los(self, x0, y0, x1, y1):
+        """Нет ли стен на прямой между двумя точками."""
+        d = math.hypot(x1 - x0, y1 - y0)
+        steps = int(d // 24) + 1
+        for i in range(1, steps):
+            t = i / steps
+            if self.solid_px(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 20):
+                return False
+        return True
+
+
+class Dungeon:
+    """Сцена подземелья: герой ходит по клеткам, сражается с врагами, открывает сундуки, спускается по лестницам."""
+    def __init__(self, world):
+        self.art = DungeonArt(world.sprites.dungeon_sheet)
+        self.levels = {}
+        self.depth = 1
+        self.px = self.py = 0.0
+        self.cam = (0, 0)
+        self.banner, self.banner_t = "", 0.0
+        self.dark = self.light = self.torch_light = None
+        self.font_big = pygame.font.SysFont("consolas", 38, bold=True)
+        self.font = pygame.font.SysFont("consolas", 20, bold=True)
+
+    def level(self):
+        return self.levels[self.depth]
+
+    def load_level(self, world, depth):
+        if depth not in self.levels:
+            counts = {k: len(v) for k, v in world.sprites.mon_sets.items()}
+            self.levels[depth] = DungeonLevel(depth, world.dungeon_seed, world.dungeon_saved.get(str(depth)), counts)
+        return self.levels[depth]
+
+    def enter(self, world, depth, arrive="up", pos=None):
+        self.depth = depth
+        lv = self.load_level(world, depth)
+        if pos is not None:
+            self.px, self.py = pos
+        else:
+            tx, ty = lv.up if arrive == "up" else lv.down
+            self.px, self.py = (tx + (1.6 if arrive == "up" else -1.6)) * TILE, (ty + 0.9) * TILE
+        if not lv.free(self.px, self.py):
+            for r in range(8, 300, 8):
+                done = False
+                for k in range(12):
+                    a = k * math.tau / 12
+                    x, y = self.px + math.cos(a) * r, self.py + math.sin(a) * r
+                    if lv.free(x, y):
+                        self.px, self.py, done = x, y, True
+                        break
+                if done:
+                    break
+        world.scene = "dungeon"
+        world.face = "right" if arrive == "up" else "left"
+        world.hint, world.floats = "", []
+        self.banner = "%s — УРОВЕНЬ %d" % (DG_THEMES[depth - 1]["name"], depth)
+        self.banner_t = 3.5
+
+    # ---------- события ----------
+    def on_kill(self, m, world):
+        lv = self.level()
+        lv.dead_uids.add(m.uid)
+        if m.boss:
+            lv.boss_dead = True
+            c = Chest(m.x, m.y)
+            c.items = (roll_loot(random.Random(world.dungeon_seed + lv.depth * 777), lv.depth, boss=True) + [None] * CHEST_SLOTS)[:CHEST_SLOTS]
+            lv.chests.append(c)
+            self.banner = "БОСС ПОВЕРЖЕН!" if lv.depth < 3 else "ПОДЗЕМЕЛЬЕ ПРОЙДЕНО!"
+            self.banner_t = 5.0
+
+    # ---------- обновление ----------
+    def update(self, dt, world):
+        keys = pygame.key.get_pressed()
+        running = world.tick_needs(dt, keys)
+        lv = self.level()
+        dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
+        dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
+        length = math.hypot(dx, dy)
+        old = (self.px, self.py)
+        if length:
+            dx, dy = dx / length, dy / length
+            speed = world.speed * (1.55 if running and world.stamina > 0 else 1)
+            nx, ny = self.px + dx * speed * dt, self.py + dy * speed * dt
+            if lv.free(nx, self.py):
+                self.px = nx
+            if lv.free(self.px, ny):
+                self.py = ny
+            if abs(dx) > abs(dy):
+                world.face = "left" if dx < 0 else "right"
+            else:
+                world.face = "up" if dy < 0 else "down"
+        moved = math.hypot(self.px - old[0], self.py - old[1])
+        world.moving = moved > 0.01
+        if world.moving:
+            world.walk_phase += moved / STRIDE
+        else:
+            world.walk_phase = 0.0
+            world.anim += dt * 2.5
+        self.update_enemies(dt, world, lv)
+        lv.enemies = [m for m in lv.enemies if m.hp > 0]
+        self.banner_t = max(0.0, self.banner_t - dt)
+        world.floats = [f for f in world.floats if (f.__setitem__(3, f[3] - dt) or f[3] > 0)]
+        world.hint = self.hint_text(lv)
+
+    def update_enemies(self, dt, world, lv):
+        free = lv.free
+        px, py = self.px, self.py
+        for m in lv.enemies:
+            m.apply_knock(dt, free)
+            dx, dy = px - m.x, py - m.y
+            d = math.hypot(dx, dy)
+            if d > 1800:
+                m.moving = False
+                continue
+            sees = d < m.aggro and lv.los(m.x, m.y, px, py)
+            if m.state == "wander":
+                if sees:
+                    m.state, m.lost = "chase", 0.0
+            else:
+                m.lost = 0.0 if sees else m.lost + dt
+                if m.lost > 3.0 or d > m.aggro * 2:
+                    m.state, m.home = "wander", (m.x, m.y)
+            if m.state != "chase":
+                m.wander(dt, free)
+                continue
+            m.cool -= dt
+            if m.ai == "bull":                                    # бык делает рывок
+                m.charge_cd -= dt
+                if m.charge_t > 0:
+                    m.charge_t -= dt
+                    nx, ny = m.x + m.cx * 430 * dt, m.y + m.cy * 430 * dt
+                    if free(nx, ny):
+                        m.phase += 430 * dt / MONSTER_STRIDE
+                        m.x, m.y, m.moving = nx, ny, True
+                    else:
+                        m.charge_t = 0.0
+                    m.look(m.cx, m.cy)
+                    if d <= m.hit_range + 24 and m.cool <= 0:
+                        m.cool = MONSTER_COOLDOWN if world.hurt_player(m.damage) else 0.3
+                    continue
+                if m.windup > 0:
+                    m.windup -= dt
+                    m.moving = False
+                    if m.windup <= 0:
+                        m.charge_t = 0.75
+                    continue
+                if m.charge_cd <= 0 and sees and 220 < d < 800:
+                    m.windup, m.cx, m.cy, m.charge_cd = 0.45, dx / d, dy / d, 6.0
+                    m.look(dx, dy)
+                    world.say("!!!", m.x, m.y - 190)
+                    continue
+            if d > m.hit_range - 6:
+                m.move_dir(dx, dy, m.speed, dt, free)
+            else:
+                m.moving = False
+                m.look(dx, dy)
+            if d <= m.hit_range and m.cool <= 0:
+                m.cool = MONSTER_COOLDOWN if world.hurt_player(m.damage) else 0.3
+
+    # ---------- взаимодействие ----------
+    def _stairs(self, lv):
+        out = []
+        if lv.up:
+            out.append(("up", (lv.up[0] + 0.5) * TILE, (lv.up[1] + 1.0) * TILE))
+        if lv.down:
+            out.append(("down", (lv.down[0] + 0.5) * TILE, (lv.down[1] + 1.0) * TILE))
+        return out
+
+    def _target(self, lv):
+        best, best_d = None, 1e9
+        for c in lv.chests:
+            d = math.hypot(c.x - self.px, c.y - self.py)
+            if d < 72 and d < best_d:
+                best, best_d = ("chest", c), d
+        for kind, sx, sy in self._stairs(lv):
+            d = math.hypot(sx - self.px, sy - self.py)
+            if d < 90 and d < best_d:
+                best, best_d = (kind, None), d
+        return best
+
+    def hint_text(self, lv):
+        t = self._target(lv)
+        if not t:
+            return ""
+        if t[0] == "chest":
+            return "E — открыть сундук"
+        if t[0] == "up":
+            return "E — выйти на остров" if self.depth == 1 else "E — подняться на уровень выше"
+        if self.depth == 1 or lv.boss_dead or lv.boss is None:
+            return "E — спуститься ниже"
+        return "Сначала победи босса!"
+
+    def interact(self, world):
+        lv = self.level()
+        t = self._target(lv)
+        if not t:
+            return
+        if t[0] == "chest":
+            t[1].open = True
+            world.ui_request = ("box", t[1])
+        elif t[0] == "up":
+            if self.depth == 1:
+                world.exit_dungeon()
+            else:
+                self.enter(world, self.depth - 1, "down")
+        elif self.depth == 1 or lv.boss_dead or lv.boss is None:
+            self.enter(world, self.depth + 1, "up")
+        else:
+            world.say("Сначала победи босса!", self.px, self.py - 90)
+
+    # ---------- рисование ----------
+    def draw(self, world):
+        screen, lv = world.screen, self.level()
+        sw, sh = screen.get_size()
+        cam_x = int(max(0, min(DG_W * TILE - sw, self.px - sw / 2)))
+        cam_y = int(max(0, min(DG_H * TILE - sh, self.py - sh / 2)))
+        self.cam = (cam_x, cam_y)
+        screen.fill((0, 0, 0))
+        tx0, ty0 = cam_x // TILE, cam_y // TILE
+        tx1, ty1 = min(DG_W, tx0 + sw // TILE + 2), min(DG_H, ty0 + sh // TILE + 2)
+        for ty in range(ty0, ty1):
+            for tx in range(tx0, tx1):
+                screen.blit(self.art.tile_at(lv, tx, ty), (tx * TILE - cam_x, ty * TILE - cam_y))
+        for kind, sx, sy in self._stairs(lv):                      # лестницы
+            img = self.art.stairs_down if kind == "down" else self.art.stairs_up
+            x, y = int(sx - TILE / 2 - cam_x), int(sy - TILE - cam_y)
+            screen.blit(img, (x, y))
+            arrow = self.font.render("▼" if kind == "down" else "▲", True, (240, 225, 150))
+            screen.blit(arrow, (x + TILE // 2 - arrow.get_width() // 2, y - 22))
+        cam = self.cam
+        items = [(self.py, lambda: world.draw_player_at(self.px - cam_x, self.py - cam_y))]
+        for c in lv.chests:
+            items.append((c.y, lambda o=c: o.draw(screen, cam, world.sprites)))
+        for m in lv.enemies:
+            if cam_x - 200 < m.x < cam_x + sw + 200 and cam_y - 300 < m.y < cam_y + sh + 200:
+                items.append((m.y, lambda o=m: o.draw(screen, world.sprites, cam)))
+        for _, fn in sorted(items, key=lambda it: it[0]):
+            fn()
+        self._darken(world, lv, cam)
+        world.draw_overlay(cam)
+        self._draw_boss_bar(screen, lv)
+        if self.banner_t > 0:
+            txt = self.font_big.render(self.banner, True, (245, 230, 170))
+            sh2 = self.font_big.render(self.banner, True, (10, 10, 12))
+            x, y = (sw - txt.get_width()) // 2, 110
+            alpha = min(1.0, self.banner_t / 1.0)
+            txt.set_alpha(int(255 * alpha))
+            sh2.set_alpha(int(255 * alpha))
+            screen.blit(sh2, (x + 3, y + 3))
+            screen.blit(txt, (x, y))
+
+    def _darken(self, world, lv, cam):
+        """Полумрак подземелья: тёмный слой с пятном света вокруг героя (факел светит ярче)."""
+        screen = world.screen
+        size = screen.get_size()
+        if self.dark is None or self.dark.get_size() != size:
+            self.dark = pygame.Surface(size)
+            self.light = make_light(430)
+        self.dark.fill(DG_THEMES[lv.depth - 1]["ambient"])
+        held = world.inventory[world.selected_slot]
+        light, radius = self.light, 430
+        if held and held["name"] == TORCH:
+            if self.torch_light is None:
+                self.torch_light = make_light(600)
+            light, radius = self.torch_light, 600
+        lx, ly = self.px - cam[0], self.py - cam[1] - 30
+        self.dark.blit(light, (lx - radius, ly - radius), special_flags=pygame.BLEND_RGB_ADD)
+        screen.blit(self.dark, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+
+    def _draw_boss_bar(self, screen, lv):
+        boss = lv.boss
+        if boss is None or boss.hp <= 0 or boss.state != "chase":
+            return
+        sw = screen.get_width()
+        w, h = 700, 22
+        x, y = (sw - w) // 2, 24
+        pygame.draw.rect(screen, (12, 10, 10), (x - 3, y - 3, w + 6, h + 6), border_radius=5)
+        pygame.draw.rect(screen, (150, 30, 30), (x, y, int(w * boss.hp / boss.max_hp), h), border_radius=4)
+        pygame.draw.rect(screen, (200, 170, 100), (x - 3, y - 3, w + 6, h + 6), 2, border_radius=5)
+        name = self.font.render("%s   %d / %d" % (boss.name, boss.hp, boss.max_hp), True, (245, 235, 205))
+        screen.blit(name, ((sw - name.get_width()) // 2, y + h + 6))
+
+
+class Entrance:
+    """Вход в подземелье на острове: каменные руины с лестницей вниз."""
+    def __init__(self, x, y, img):
+        self.x, self.y, self.img = x, y, img          # (x, y) — середина нижнего края
+        self.w, self.h = img.get_size()
+        self.block = pygame.Rect(x - self.w // 2 + 8, y - 44, self.w - 16, 44)
+        self.door = (x, y + 14)
+        self.zone = pygame.Rect(x - self.w // 2 - 160, y - self.h - 140, self.w + 320, self.h + 320)
+
+    def draw(self, surface, cam):
+        surface.blit(self.img, (int(self.x - self.w / 2 - cam[0]), int(self.y - self.h - cam[1])))
+
+
+def make_entrance_img(sheet):
+    """Руины из трёх плит стены сверху и арки с лестницей по центру снизу."""
+    t = 96
+    img = pygame.Surface((t * 3, t * 2), pygame.SRCALPHA)
+
+    def tile(c, r):
+        return pygame.transform.scale(sheet.subsurface((c * 32, r * 32, 32, 32)), (t, t))
+    for i, (c, r) in enumerate([(0, 0), (1, 0), (0, 0)]):
+        img.blit(tile(c, r), (i * t, 0))
+    for i, (c, r) in enumerate([(1, 0), (0, 3), (0, 0)]):
+        img.blit(tile(c, r), (i * t, t))
+    return img
 
 
 class Animal:
@@ -466,27 +1622,52 @@ class IslandWorld:
         self.sprites = Sprites()
         self.font = pygame.font.SysFont("arial", 22, bold=True)
         self.small_font = pygame.font.SysFont("arial", 20, bold=True)
+        self.hint_font = pygame.font.SysFont("consolas", 13, bold=True)        # мелкие подсказки в углу
+        self.hint_font_big = pygame.font.SysFont("consolas", 15, bold=True)
 
         self.player = pygame.Rect(WORLD_W//2 - 14, WORLD_H//2 + 120, 28, 18)
         self.face = "down"
         self.anim = 0.0
         self.moving = False
         self.speed = 260
+        self.fx, self.fy = float(self.player.x), float(self.player.y)   # точная позиция (без потери дробной части)
+        self.walk_phase = 0.0
+        self.starve_t = 0.0         # сколько секунд герой уже голодает
+        self.game_time = 0.0        # время игры в секундах (для смены дня и ночи)
+        self.night_layer = None
+        self.light = None
+        self.torch_light = None
+        self.monsters = []             # монстры на острове
+        self.inside_monsters = []      # монстры в салоне самолёта
+        self.pending_entry = []        # [секунд до входа, монстр]: идут к двери самолёта за героем
+        self.pending_exit = []         # [секунд до выхода, монстр]: выходят из самолёта за героем
+        self.monsters_spawned = False  # в эту ночь монстры уже появились
+        self.hurt_t = 0.0              # красная вспышка при ударе
+        self.hurt_cd = 0.0
+        self.hurt_surf = None
+        self.equipment = [None] * len(EQUIP_SLOTS)    # надетая броня и артефакты
+        self.buffs = {}                               # действующие зелья: {"regen": [секунд, скорость], "power": [секунд, доля]}
+        self.attack_cd = 0.0
+        self.swing_t = 0.0
+        self.swing_face = "down"
+        self.swing_reach = 60
+        self.dungeon = None
+        self.dungeon_seed = random.randrange(10 ** 9)
+        self.dungeon_saved = {}
+        self.entrance = None
         self.health = 100
         self.hunger = 100
         self.stamina = 100
         self.inventory = [
             {"name": "Кокос", "count": 3},
-            {"name": "Дерево", "count": 5},
-            {"name": "Камень", "count": 2},
-        ] + [None] * (INV_SLOTS - 3)
+        ] + [None] * (INV_SLOTS - 1)
         self.camera_x = 0
         self.camera_y = 0
         self.hint = ""
         self.floats = []   # всплывающие надписи: [текст, x, y, время жизни]
 
         self.split_x = WORLD_W // 2 + MEADOW_SPLIT
-        self.island = make_island_points(WORLD_W//2, WORLD_H//2, 2100, 1450)
+        self.island = make_island_points(WORLD_W//2, WORLD_H//2, int(2100 * SIZE_K), int(1450 * SIZE_K))
         self.beach = shrink_polygon(self.island, 0.91)
         self.jungle = shrink_polygon(self.island, 0.78)
         self.inner = shrink_polygon(self.island, 0.64)
@@ -498,10 +1679,12 @@ class IslandWorld:
         pygame.draw.polygon(self.decor, SAND_LIGHT, self.beach)
         self.paint_zones()
 
+        self.boulders = []          # большие валуны (разбиваются киркой)
         self.scene = "world"        # "world" — остров, "plane" — салон самолёта
         self.ui_request = None      # что нужно открыть в окне (например, сундук)
         self.interior = None
         self.plane = self.place_plane() if self.sprites.plane is not None else None
+        self.entrance = self.place_entrance()
 
         self.trees = []
         self.palms = []
@@ -525,11 +1708,11 @@ class IslandWorld:
             return all((o.x - x) ** 2 + (o.y - y) ** 2 >= d2 for o in items)
 
         def near_plane(x, y):
-            return self.plane is not None and self.plane.zone.collidepoint(x, y)
+            return self._in_zone(x, y)
 
         # Пальмы на пляже (по всему берегу)
-        for _ in range(6000):
-            if len(self.palms) >= 90:
+        for _ in range(6000 * AREA_K):
+            if len(self.palms) >= (int(90 * SIZE_K) if PALMS_ON_BEACH else 0):
                 break
             x, y = rand_point()
             if not (point_in_polygon((x, y), self.beach) and not point_in_polygon((x, y), self.jungle)):
@@ -546,8 +1729,8 @@ class IslandWorld:
         jungle_kinds = [k for k in JUNGLE_TREES if k in self.sprites.tree]
         if not jungle_kinds:
             # Тропики: густой пальмовый лес в правой части острова
-            for _ in range(9000):
-                if len(self.palms) >= 90 + 170:
+            for _ in range(9000 * AREA_K):
+                if len(self.palms) >= int(90 * SIZE_K) + 170 * AREA_K:
                     break
                 x, y = rand_point()
                 if not point_in_polygon((x, y), self.jungle) or not self.is_tropic(x, y):
@@ -562,7 +1745,7 @@ class IslandWorld:
         # Клёны (дерево для рубки): немного в тропиках и редко на поляне
         def scatter_maples(limit, want_tropic, spacing):
             placed = 0
-            for _ in range(6000):
+            for _ in range(6000 * AREA_K):
                 if placed >= limit:
                     break
                 x, y = rand_point()
@@ -573,15 +1756,17 @@ class IslandWorld:
                     continue
                 if not far_from(self.trees, x, y, spacing) or not far_from(self.palms, x, y, 60):
                     continue
-                kinds = ["big", "young", "sap"] + (["oak"] if "oak" in self.sprites.tree else [])
-                kind = rng.choices(kinds, [0.3, 0.3, 0.15, 0.25][:len(kinds)])[0]
+                if "oak" in self.sprites.tree:
+                    kind = "oak"                       # дубы, которые ты прислал
+                else:                                  # нет oak.png — запасной вариант со старыми клёнами
+                    kind = rng.choices(["big", "young", "sap"], [0.38, 0.4, 0.22])[0]
                 self.trees.append(Tree(x, y, kind))
                 placed += 1
 
         if jungle_kinds:
             placed = 0
-            for _ in range(15000):
-                if placed >= 220:
+            for _ in range(15000 * AREA_K):
+                if placed >= 220 * AREA_K:
                     break
                 x, y = rand_point()
                 if not point_in_polygon((x, y), self.jungle) or not self.is_tropic(x, y):
@@ -593,12 +1778,12 @@ class IslandWorld:
                 self.trees.append(Tree(x, y, rng.choice(jungle_kinds)))
                 placed += 1
         else:
-            scatter_maples(70, True, 110)     # тропики (запасной вариант)
-        scatter_maples(45, False, 170)    # поляна: деревьев мало
+            scatter_maples(70 * AREA_K, True, 110)     # тропики (запасной вариант)
+        scatter_maples(45 * AREA_K, False, 170)    # поляна: деревьев мало
 
         # Камни на пляже
-        for _ in range(500):
-            if len(self.rocks) >= 200:
+        for _ in range(500 * AREA_K):
+            if len(self.rocks) >= 200 * AREA_K:
                 break
             x, y = rand_point()
             if point_in_polygon((x, y), self.beach):
@@ -613,8 +1798,8 @@ class IslandWorld:
                 return rng.choice(pool)
             return rng.randint(7, 15)       # нет спрайтов кустов — рисуем круги, как раньше
 
-        for _ in range(5000):
-            if len(self.bushes) >= 460:
+        for _ in range(5000 * AREA_K):
+            if len(self.bushes) >= 460 * AREA_K:
                 break
             x, y = rand_point()
             if not point_in_polygon((x, y), self.jungle) or near_plane(x, y):
@@ -626,22 +1811,22 @@ class IslandWorld:
 
         # Поляна: цветы и пучки травы
         flower_colors = [(245, 245, 235), (250, 215, 80), (235, 120, 150), (170, 140, 230), (240, 150, 70)]
-        for _ in range(6000):
-            if len(self.flowers) >= 650:
+        for _ in range(6000 * AREA_K):
+            if len(self.flowers) >= 650 * AREA_K:
                 break
             x, y = rand_point()
             if point_in_polygon((x, y), self.jungle) and not self.is_tropic(x, y) and not near_plane(x, y):
                 self.flowers.append((x, y, rng.choice(flower_colors)))
-        for _ in range(3000):
-            if len(self.tufts) >= 700:
+        for _ in range(3000 * AREA_K):
+            if len(self.tufts) >= 700 * AREA_K:
                 break
             x, y = rand_point()
             if point_in_polygon((x, y), self.jungle) and not self.is_tropic(x, y) and not near_plane(x, y):
                 self.tufts.append((x, y))
 
         # Сухая трава на песке
-        for _ in range(6000):
-            if len(self.grass_marks) >= 2800:
+        for _ in range(6000 * AREA_K):
+            if len(self.grass_marks) >= 2800 * AREA_K:
                 break
             x, y = rand_point()
             if point_in_polygon((x, y), self.beach) and not point_in_polygon((x, y), self.jungle):
@@ -649,6 +1834,11 @@ class IslandWorld:
 
         # Сундук рядом с местом старта
         self.chest = Chest(spawn[0] + 150, spawn[1] + 40)
+
+        self.spawn_boulders(spawn)
+        self.pickups = []            # палки и камни на земле
+        self.pickup_timer = 0.0
+        self.spawn_pickups(spawn)
 
         self.sea_safe = shrink_polygon(self.island, 1.06)   # акулы не заплывают внутрь этой границы
         self.spawn_animals()
@@ -658,7 +1848,8 @@ class IslandWorld:
     # ---------- зоны острова: поляна слева, тропики справа ----------
     def border_x(self, y):
         """Граница между поляной и тропиками на высоте y (слегка извилистая)."""
-        return self.split_x + 110 * math.sin(y * 0.0042) + 50 * math.sin(y * 0.011 + 1.3)
+        return (self.split_x + 110 * SIZE_K * math.sin(y * 0.0042 / SIZE_K)
+                + 50 * SIZE_K * math.sin(y * 0.011 / SIZE_K + 1.3))
 
     def is_tropic(self, x, y):
         return x > self.border_x(y)
@@ -670,15 +1861,17 @@ class IslandWorld:
         pygame.draw.polygon(self.decor, JUNGLE, self.inner)
         pygame.draw.polygon(self.decor, DARK_JUNGLE, self.inner2)
 
-        max_bx = int(self.split_x + 200)
-        meadow = pygame.Surface((max_bx, WORLD_H), pygame.SRCALPHA)
-        pygame.draw.polygon(meadow, MEADOW, self.jungle)
-        pygame.draw.polygon(meadow, MEADOW_DARK, self.inner)
-        step = 8
-        for y0 in range(0, WORLD_H, step):
-            bx = int(self.border_x(y0 + step // 2))
-            self.decor.blit(meadow, (0, y0), (0, y0, bx, step))
-        del meadow
+        max_bx = int(self.split_x + 240 * SIZE_K)
+        step, band = 8, 512
+        for by in range(0, WORLD_H, band):
+            bh = min(band, WORLD_H - by)
+            layer = pygame.Surface((max_bx, bh), pygame.SRCALPHA)
+            pygame.draw.polygon(layer, MEADOW, [(px, py - by) for px, py in self.jungle])
+            pygame.draw.polygon(layer, MEADOW_DARK, [(px, py - by) for px, py in self.inner])
+            for y0 in range(by, by + bh, step):
+                bx = int(self.border_x(y0 + step // 2))
+                self.decor.blit(layer, (0, y0), (0, y0 - by, bx, min(step, by + bh - y0)))
+            del layer
 
         # Рваный край границы: пятна обеих «зон» вдоль неё
         rng = random.Random(7)
@@ -711,18 +1904,19 @@ class IslandWorld:
                     self.animals.append(Animal(kind, variant, x, y))
                     return
 
-        for v in ("f", "m", "f", "m", "f", "m", "f", "m"):
-            place("cow", v, self.jungle, 300, 1500, ok=lambda x, y: not self.is_tropic(x, y))   # коровы на поляне
-        for _ in range(12):
-            place("hen", random.choice(["red", "blonde"]), self.beach, 250, 1800)
-        for _ in range(7):
-            place("chick", None, self.beach, 250, 1800)
+        far = int(1500 * SIZE_K)
+        for v in ("f", "m") * 7:
+            place("cow", v, self.jungle, 300, far, ok=lambda x, y: not self.is_tropic(x, y))   # коровы на поляне
+        for _ in range(18):
+            place("hen", random.choice(["red", "blonde"]), self.beach, 250, int(1800 * SIZE_K))
+        for _ in range(10):
+            place("chick", None, self.beach, 250, int(1800 * SIZE_K))
 
     def in_sea(self, x, y):
         return 70 < x < WORLD_W - 70 and 70 < y < WORLD_H - 70 and not point_in_polygon((x, y), self.sea_safe)
 
     def spawn_sharks(self):
-        for _ in range(10):
+        for _ in range(14):
             for _ in range(500):
                 x, y = random.uniform(70, WORLD_W - 70), random.uniform(70, WORLD_H - 70)
                 if self.in_sea(x, y) and all(math.hypot(x - o.x, y - o.y) > 300 for o in self.sharks):
@@ -765,15 +1959,21 @@ class IslandWorld:
             return True
         if self.plane is not None and self.plane.block.inflate(2 * r, 2 * r).collidepoint(x, y):
             return True
+        if self.entrance is not None and self.entrance.block.inflate(2 * r, 2 * r).collidepoint(x, y):
+            return True
+        for b in self.boulders:
+            if abs(b.x - x) < Boulder.radius + r and abs(b.y - y) < Boulder.radius + r:
+                if math.hypot(b.x - x, b.y - y) < Boulder.radius + r:
+                    return True
         return False
 
-    def add_item(self, name, count=1):
-        return add_to_list(self.inventory, name, count)
+    def add_item(self, name, count=1, dur=None):
+        return add_to_list(self.inventory, name, count, dur)
 
     # ---------- сохранение / загрузка ----------
     def get_save_data(self):
         return {
-            "version": 2,
+            "version": 4,
             "player": [self.player.x, self.player.y],
             "face": self.face,
             "health": self.health,
@@ -782,7 +1982,12 @@ class IslandWorld:
             "selected_slot": self.selected_slot,
             "inventory": self.inventory,
             "chest_open": self.chest.open,
+            "time": self.game_time,
             "chest_items": self.chest.items,
+            "equipment": self.equipment,
+            "dungeon": self.dungeon_save(),
+            "pickups": [[p.kind, p.x, p.y, p.variant] for p in self.pickups],
+            "boulders": [[b.x, b.y] for b in self.boulders],
             "trees": [[t.x, t.y, t.kind] for t in self.trees],
             "animals": [[a.kind, a.variant, a.x, a.y, a.cool] for a in self.animals],
         }
@@ -795,20 +2000,28 @@ class IslandWorld:
         self.stamina = max(0.0, min(100.0, float(d.get("stamina", 100))))
         self.selected_slot = max(0, min(HOTBAR - 1, int(d.get("selected_slot", 0))))
 
-        inv = list(d.get("inventory", []))[:INV_SLOTS]
-        inv += [None] * (INV_SLOTS - len(inv))
-        self.inventory = [
-            {"name": str(it["name"]), "count": int(it["count"])}
-            if isinstance(it, dict) and int(it.get("count", 0)) > 0 else None
-            for it in inv
-        ]
+        self.inventory = _clean_slots(d.get("inventory", []), INV_SLOTS)
         self.chest.open = bool(d.get("chest_open", False))
+        self.equipment = _clean_slots(d.get("equipment", []), len(EQUIP_SLOTS))
+        dg = d.get("dungeon") or {}
+        if dg:
+            self.dungeon_seed = int(dg.get("seed", self.dungeon_seed))
+            self.dungeon_saved = dict(dg.get("levels", {}))
+            if dg.get("depth") and dg.get("pos") and self.sprites.dungeon_sheet is not None:
+                self.dungeon = Dungeon(self)           # сохранялись в подземелье — возвращаемся туда
+                self.dungeon.enter(self, int(dg["depth"]), "up", pos=(float(dg["pos"][0]), float(dg["pos"][1])))
+        self.game_time = max(0.0, float(d.get("time", 0.0)))
+        if "boulders" in d and self.sprites.boulder is not None:
+            self.boulders = [Boulder(int(x), int(y)) for x, y in d["boulders"]]
+        if d.get("pickups"):
+            self.pickups = [Pickup(k, int(x), int(y), int(v)) for k, x, y, v in d["pickups"] if k in ("stick", "stone")]
         if "chest_items" in d:
             self.chest.items = _clean_slots(d["chest_items"], CHEST_SLOTS)
         elif self.chest.open:                       # старое сохранение: припасы уже были забраны
             self.chest.items = [None] * CHEST_SLOTS
 
-        if d.get("trees") and d.get("version", 1) >= 2:
+        fresh_trees = not (d.get("trees") and d.get("version", 1) >= 4)
+        if not fresh_trees:
             self.trees = [Tree(x, y, kind) for x, y, kind in d["trees"] if kind in TREE_RADIUS and kind in self.sprites.tree]
         if d.get("animals"):
             self.animals = []
@@ -817,16 +2030,31 @@ class IslandWorld:
                 a.cool = float(cool)
                 self.animals.append(a)
 
+        if fresh_trees and self.blocked(self.player.centerx, self.player.bottom, 8):
+            self._free_spot()                       # новые деревья выросли там, где стоит герой — отодвигаем его
+
         self.camera_x = max(0, min(WORLD_W - SCREEN_W, self.player.centerx - SCREEN_W // 2))
         self.camera_y = max(0, min(WORLD_H - SCREEN_H, self.player.centery - SCREEN_H // 2))
+
+    def _free_spot(self):
+        """Ставит героя на ближайшее свободное место."""
+        cx, bottom = self.player.centerx, self.player.bottom
+        for r in range(12, 400, 12):
+            for k in range(16):
+                a = k * math.tau / 16
+                x, y = cx + math.cos(a) * r, bottom + math.sin(a) * r
+                if point_in_polygon((x, y), self.island) and not self.blocked(x, y, 12):
+                    self.player.centerx, self.player.bottom = int(x), int(y)
+                    self.fx, self.fy = float(self.player.x), float(self.player.y)
+                    return
 
     # ---------- самолёт ----------
     def place_plane(self):
         """Ищет на поляне ровное место для самолёта (ничего не должно выходить за берег или в тропики)."""
         img = self.sprites.plane
         w = img.get_width()
-        cx0, cy0 = WORLD_W // 2 - 1000, WORLD_H // 2 - 100
-        for r in range(0, 750, 50):
+        cx0, cy0 = WORLD_W // 2 - int(1000 * SIZE_K), WORLD_H // 2 - 100
+        for r in range(0, 900, 50):
             for k in range(12 if r else 1):
                 a = k * math.tau / 12
                 x, y = cx0 + math.cos(a) * r, cy0 + math.sin(a) * r
@@ -851,22 +2079,63 @@ class IslandWorld:
         self.scene = "plane"
         self.interior.enter(self)
         self.hint = ""
+        door = self.plane.door                      # монстры, которые гонятся за героем или рядом, идут к двери и входят
+        keep = []
+        for m in self.monsters:
+            d = math.hypot(m.x - door[0], m.y - door[1])
+            if not m.leaving and (m.state == "chase" or d < 700):
+                self.pending_entry.append([min(d / m.speed, 20.0) + random.uniform(0, 1.0), m])
+            else:
+                keep.append(m)
+        self.monsters = keep
 
     def exit_plane(self):
         self.scene = "world"
         self._door_front()
         self.floats = []
+        for m in self.inside_monsters:              # монстры из салона выходят следом
+            self.pending_exit.append([random.uniform(0.8, 2.2), m])
+        for _, m in self.pending_entry:             # те, что ещё шли к двери, ждут у самолёта
+            self._place_near_door(m, 50, 140)
+            m.state = "chase"
+            self.monsters.append(m)
+        self.inside_monsters, self.pending_entry = [], []
 
     def tick_needs(self, dt, keys):
         """Голод, выносливость и здоровье; возвращает True, если герой бежит."""
+        self.game_time += dt
+        self.hurt_cd = max(0.0, self.hurt_cd - dt)
+        self.hurt_t = max(0.0, self.hurt_t - dt)
+        self.attack_cd = max(0.0, self.attack_cd - dt)
+        self.swing_t = max(0.0, self.swing_t - dt)
+        for key in list(self.buffs):                          # зелья перестают действовать
+            self.buffs[key][0] -= dt
+            if self.buffs[key][0] <= 0:
+                del self.buffs[key]
+        regen = self.equip_stats()[3] + (self.buffs["regen"][1] if "regen" in self.buffs else 0.0)
+        maxhp = self.max_health()
+        if regen > 0 and self.hunger > 0 and 0 < self.health < maxhp:
+            self.health = min(maxhp, self.health + regen * dt)
+        if self.health > maxhp:
+            self.health = float(maxhp)
+        self._night_monsters()
         self.hunger = max(0, self.hunger - 0.12 * dt)
         running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
         if running:
             self.stamina = max(0, self.stamina - 25 * dt)
         else:
             self.stamina = min(100, self.stamina + 15 * dt)
-        if self.hunger <= 0:
-            self.health = max(0, self.health - 3 * dt)
+        if self.hunger <= 0:                       # еда кончилась: каждые 5 секунд -10 HP
+            self.starve_t += dt
+            while self.starve_t >= 5.0:
+                self.starve_t -= 5.0
+                self.health = max(0, self.health - 10)
+                if self.scene == "plane" and self.interior is not None:
+                    self.say("-10 HP", self.interior.px, self.interior.py - 100)
+                else:
+                    self.say("-10 HP", self.player.centerx, self.player.top)
+        else:
+            self.starve_t = 0.0
         return running
 
     def say(self, text, x, y):
@@ -875,6 +2144,18 @@ class IslandWorld:
     def nearest_target(self):
         px, py = self.player.centerx, self.player.bottom
         best, best_d = None, 85
+        for b in self.boulders:
+            if abs(b.x - px) > 120 or abs(b.y - py) > 120:
+                continue
+            d = math.hypot(b.x - px, b.y - py)
+            if d <= Boulder.radius + 8 + TREE_REACH and d < best_d:       # только вплотную
+                best, best_d = ("boulder", b), d
+        for p in self.pickups:
+            if abs(p.x - px) > PICKUP_REACH or abs(p.y - py) > PICKUP_REACH:
+                continue
+            d = math.hypot(p.x - px, p.y - py)
+            if d <= PICKUP_REACH and d < best_d:
+                best, best_d = ("pickup", p), d
         for a in self.animals:
             d = math.hypot(a.x - px, a.y - py)
             if d < best_d:
@@ -883,7 +2164,7 @@ class IslandWorld:
             if t.kind == "stump":
                 continue
             d = math.hypot(t.x - px, t.y - py)
-            if d < best_d:
+            if d <= t.radius + 8 + TREE_REACH and d < best_d:      # 8 — радиус героя при столкновении
                 best, best_d = ("tree", t), d
         d = math.hypot(self.chest.x - px, self.chest.y - py)
         if d < best_d:
@@ -892,6 +2173,10 @@ class IslandWorld:
             d = math.hypot(self.plane.door[0] - px, self.plane.door[1] - py)
             if d < best_d:
                 best, best_d = ("plane", self.plane), d
+        if self.entrance is not None:
+            d = math.hypot(self.entrance.door[0] - px, self.entrance.door[1] - py)
+            if d < best_d:
+                best, best_d = ("entrance", self.entrance), d
         return best
 
     def hint_for(self, target):
@@ -904,13 +2189,30 @@ class IslandWorld:
             if obj.kind == "hen":
                 return "Курица отдыхает" if obj.cool > 0 else "E — взять яйцо"
             return "Цыплёнок ещё маленький"
+        if kind == "entrance":
+            return "E — войти в подземелье"
+        if kind == "boulder":
+            if self.tool_slot(PICKAXE) is None:
+                if any(it and it["name"] == PICKAXE for it in self.inventory):
+                    return "Положи кирку в быстрый слот (TAB)"
+                return "Нужна кирка: крафт — клавиша C"
+            return "E — разбить валун"
+        if kind == "pickup":
+            return "E — подобрать палку" if obj.kind == "stick" else "E — подобрать камень"
         if kind == "tree":
-            return "E — собрать ветки" if obj.kind == "sap" else "E — рубить дерево"
+            if self.axe_slot() is None:
+                if any(it and it["name"] == AXE for it in self.inventory):
+                    return "Положи топор в быстрый слот (TAB)"
+                return "Нужен топор: крафт — клавиша C"
+            return "E — рубить дерево"
         if kind == "plane":
             return "E — войти в самолёт"
         return "E — открыть сундук"
 
     def interact(self):
+        if self.scene == "dungeon":
+            self.dungeon.interact(self)
+            return
         if self.scene == "plane":
             self.interior.interact(self)
             return
@@ -931,7 +2233,29 @@ class IslandWorld:
                     self.say("+1 Яйцо", obj.x, obj.y)
                 else:
                     self.say("Инвентарь полон", obj.x, obj.y)
+        elif kind == "boulder":
+            slot = self.tool_slot(PICKAXE)
+            if slot is None:                       # без кирки валун не разбить
+                self.say("Нужна кирка! Крафт — клавиша C", obj.x, obj.y - 40)
+                return
+            if self.add_item(STONE, BOULDER_ROCKS):
+                self.boulders.remove(obj)
+                self.say("+%d Камень" % BOULDER_ROCKS, obj.x, obj.y - 40)
+                self.wear_tool(slot)
+            else:
+                self.say("Инвентарь полон", obj.x, obj.y - 40)
+        elif kind == "pickup":
+            name = STICK if obj.kind == "stick" else STONE
+            if self.add_item(name):
+                self.pickups.remove(obj)
+                self.say("+1 " + name, obj.x, obj.y - 20)
+            else:
+                self.say("Инвентарь полон", obj.x, obj.y - 20)
         elif kind == "tree":
+            slot = self.axe_slot()
+            if slot is None:                       # без топора дерево не срубить
+                self.say("Нужен топор! Крафт — клавиша C", obj.x, obj.y - 30)
+                return
             amount = {"big": 3, "young": 2, "sap": 1, "oak": 5, "jbamboo": 3}.get(obj.kind, 4)
             if self.add_item("Дерево", amount):
                 self.say("+%d Дерево" % amount, obj.x, obj.y - 30)
@@ -939,16 +2263,419 @@ class IslandWorld:
                     self.trees.remove(obj)
                 else:
                     obj.kind = "stump"
+                self.wear_axe(slot)
             else:
                 self.say("Инвентарь полон", obj.x, obj.y - 30)
         elif kind == "plane":
             self.enter_plane()
+        elif kind == "entrance":
+            self.enter_dungeon()
         else:
-            self.ui_request = "chest"       # окно сундука откроет игровой цикл
+            self.ui_request = ("box", self.chest)       # окно сундука откроет игровой цикл
+
+    # ---------- экипировка, бой, зелья ----------
+    def equip_stats(self):
+        """Суммарно по надетому: (защита, прибавка к урону, прибавка к здоровью, регенерация в секунду)."""
+        armor, dmg, hp, regen = 0, 0.0, 0, 0.0
+        for it in self.equipment:
+            if not it:
+                continue
+            n = it["name"]
+            if n in ARMOR:
+                armor += ARMOR[n]["armor"]
+            elif n in ARTIFACTS:
+                a = ARTIFACTS[n]
+                dmg += a.get("dmg", 0.0)
+                hp += a.get("hp", 0)
+                regen += a.get("regen", 0.0)
+        return armor, dmg, hp, regen
+
+    def max_health(self):
+        return 100 + self.equip_stats()[2]
+
+    def damage_reduction(self):
+        armor = self.equip_stats()[0]
+        return min(0.8, armor / (armor + 80.0))
+
+    def weapon_stats(self):
+        """Оружие в руке (выбранный быстрый слот): (название, урон, дальность, пауза)."""
+        it = self.inventory[self.selected_slot]
+        if it:
+            n = it["name"]
+            if n in WEAPONS:
+                w = WEAPONS[n]
+                return n, w["dmg"], w["reach"], w["cd"]
+            if n in TOOL_WEAPONS:
+                return (n,) + TOOL_WEAPONS[n]
+        return ("кулаки",) + FISTS
+
+    def _hero_pos(self):
+        if self.scene == "plane" and self.interior is not None:
+            return self.interior.px, self.interior.py
+        if self.scene == "dungeon" and self.dungeon is not None:
+            return self.dungeon.px, self.dungeon.py
+        return self.player.centerx, self.player.bottom
+
+    def _enemy_list(self):
+        if self.scene == "plane":
+            return self.inside_monsters
+        if self.scene == "dungeon" and self.dungeon is not None:
+            return self.dungeon.level().enemies
+        return self.monsters
+
+    def attack(self):
+        """Удар оружием из руки по врагам перед героем (пробел или левая кнопка мыши)."""
+        if self.attack_cd > 0 or self.health <= 0:
+            return
+        name, dmg, reach, cd = self.weapon_stats()
+        self.attack_cd, self.swing_t, self.swing_face, self.swing_reach = cd, 0.18, self.face, reach
+        px, py = self._hero_pos()
+        fx, fy = FACE_VEC[self.face]
+        mult = 1 + self.equip_stats()[1] + (self.buffs["power"][1] if "power" in self.buffs else 0.0)
+        for m in list(self._enemy_list()):
+            if m.hp <= 0 or m.leaving:
+                continue
+            dx, dy = m.x - px, m.y - py
+            d = math.hypot(dx, dy)
+            if d > reach + m.radius:
+                continue
+            if d > 30 and (dx * fx + dy * fy) / d < 0.2:           # враг сбоку или позади
+                continue
+            self.hit_enemy(m, dmg * mult * random.uniform(0.9, 1.1), px, py)
+
+    def hit_enemy(self, m, dmg, px, py):
+        dmg = max(1, int(round(dmg)))
+        m.hp -= dmg
+        m.hit_t = 0.15
+        d = math.hypot(m.x - px, m.y - py) or 1.0
+        if not m.boss:                                             # боссов не отбрасывает
+            m.kx, m.ky = (m.x - px) / d * 260, (m.y - py) / d * 260
+        self.say(str(dmg), m.x, m.y - 80)
+        if m.hp <= 0:
+            self.kill_enemy(m)
+
+    def kill_enemy(self, m):
+        m.hp = 0
+        self.drop_loot(m)
+        if self.scene == "dungeon" and self.dungeon is not None:
+            self.dungeon.on_kill(m, self)
+
+    def drop_loot(self, m):
+        """С врагов иногда выпадает зелье или артефакт (сразу в инвентарь)."""
+        if m.boss:
+            return                                                 # босс оставляет сундук
+        r = random.random()
+        name = None
+        if r < 0.14:
+            name = "Лечебное зелье"
+        elif r < 0.17:
+            name = "Зелье регенерации"
+        elif r < 0.185:
+            name = random.choice(list(ARTIFACTS))
+        if name and self.add_item(name):
+            self.say("+" + name, m.x, m.y - 100)
+
+    def use_potion(self, item):
+        p = POTIONS[item["name"]]
+        if "heal" in p:
+            self.health = min(self.max_health(), self.health + p["heal"])
+            self._say_at_player("+%d HP" % p["heal"])
+        if "regen" in p:
+            self.buffs["regen"] = [p["secs"], p["regen"]]
+            self._say_at_player("Регенерация %d с" % p["secs"])
+        if "power" in p:
+            self.buffs["power"] = [p["secs"], p["power"]]
+            self._say_at_player("Сила +%d%% на %d с" % (p["power"] * 100, p["secs"]))
+        item["count"] -= 1
+        if item["count"] <= 0:
+            self.inventory[self.selected_slot] = None
+
+    # ---------- подземелье ----------
+    def place_entrance(self):
+        """Вход в подземелье стоит на поляне, подальше от самолёта."""
+        img = self.sprites.entrance_img
+        if img is None:
+            return None
+        w = img.get_width()
+        cx0, cy0 = WORLD_W // 2 - int(900 * SIZE_K), WORLD_H // 2 + int(450 * SIZE_K)
+        for r in range(0, 900, 50):
+            for k in range(12 if r else 1):
+                a = k * math.tau / 12
+                x, y = cx0 + math.cos(a) * r, cy0 + math.sin(a) * r
+                pts = [(x - w * 0.55, y), (x + w * 0.55, y), (x - w * 0.55, y - 200), (x + w * 0.55, y - 200), (x, y + 140)]
+                if not all(point_in_polygon(p, self.jungle) and not self.is_tropic(p[0] + 150, p[1]) for p in pts):
+                    continue
+                ent = Entrance(int(x), int(y), img)
+                if self.plane is None or not ent.zone.colliderect(self.plane.zone):
+                    return ent
+        return Entrance(int(cx0), int(cy0), img)
+
+    def enter_dungeon(self):
+        if self.sprites.dungeon_sheet is None:
+            self.say("Вход завален", self.player.centerx, self.player.top)
+            return
+        if self.dungeon is None:
+            self.dungeon = Dungeon(self)
+        self.dungeon.enter(self, 1, "up")
+
+    def exit_dungeon(self):
+        self.scene = "world"
+        self.player.centerx = self.entrance.door[0]
+        self.player.bottom = self.entrance.y + 44
+        self.fx, self.fy = float(self.player.x), float(self.player.y)
+        self.floats = []
+
+    def dungeon_save(self):
+        levels = dict(self.dungeon_saved)
+        data = {"seed": self.dungeon_seed, "depth": 0, "pos": None}
+        if self.dungeon is not None:
+            for depth, lv in self.dungeon.levels.items():
+                levels[str(depth)] = lv.to_save()
+            if self.scene == "dungeon":
+                data["depth"], data["pos"] = self.dungeon.depth, [self.dungeon.px, self.dungeon.py]
+        data["levels"] = levels
+        return data
+
+    def _in_zone(self, x, y):
+        """Рядом с самолётом или входом в подземелье ничего не растёт."""
+        return any(z is not None and z.zone.collidepoint(x, y) for z in (self.plane, self.entrance))
+
+    # ---------- ночные монстры ----------
+    def _free_for_monster(self, x, y):
+        return point_in_polygon((x, y), self.island) and not self.blocked(x, y, 10)
+
+    def _say_at_player(self, text):
+        if self.scene == "plane" and self.interior is not None:
+            self.say(text, self.interior.px, self.interior.py - 100)
+        else:
+            self.say(text, self.player.centerx, self.player.top)
+
+    def hurt_player(self, dmg=MONSTER_DAMAGE):
+        """Удар врага (не чаще раза в 0.8 с); броня снижает урон. Возвращает True, если удар прошёл."""
+        if self.hurt_cd > 0:
+            return False
+        dmg = max(1, int(round(dmg * (1 - self.damage_reduction()))))
+        self.health = max(0, self.health - dmg)
+        self.hurt_cd, self.hurt_t = 0.8, 0.35
+        self._say_at_player("-%d HP" % dmg)
+        return True
+
+    def _night_monsters(self):
+        """Ночью появляются монстры, на рассвете они растворяются."""
+        if not MONSTERS_ENABLED or not self.sprites.monsters:
+            return
+        k = daylight(self.game_time)[0]
+        if k > 0.55 and not self.monsters_spawned:
+            self.monsters_spawned = True
+            self.spawn_monsters()
+        elif k < 0.25 and self.monsters_spawned:
+            self.monsters_spawned = False
+            for m in self.monsters + self.inside_monsters:
+                m.leaving = True
+            self.pending_entry, self.pending_exit = [], []
+
+    def spawn_monsters(self):
+        """Несколько небольших кучек в разных местах острова, подальше от героя."""
+        px, py = self.player.centerx, self.player.bottom
+        centers = []
+        for _ in range(MONSTER_GROUPS):
+            for _try in range(80):
+                x, y = random.randint(300, WORLD_W - 300), random.randint(300, WORLD_H - 300)
+                if (point_in_polygon((x, y), self.beach) and not self.blocked(x, y, 14)
+                        and math.hypot(x - px, y - py) > MONSTER_SPAWN_DIST
+                        and all(math.hypot(x - cx, y - cy) > 800 for cx, cy in centers)):
+                    centers.append((x, y))
+                    break
+        kinds = list(range(len(self.sprites.monsters)))
+        for cx, cy in centers:
+            kind = random.choice(kinds)
+            for _ in range(random.randint(*MONSTER_GROUP_SIZE)):
+                for _try in range(30):
+                    a, r = random.uniform(0, math.tau), random.uniform(20, 110)
+                    x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+                    if self._free_for_monster(x, y):
+                        m = Monster(kind, x, y)
+                        m.home = (cx, cy)
+                        self.monsters.append(m)
+                        break
+        if self.scene == "plane" and self.plane is not None:     # герой в самолёте: монстры придут к двери и войдут
+            door = self.plane.door
+            nearest = sorted(self.monsters, key=lambda m: math.hypot(m.x - door[0], m.y - door[1]))[:6]   # к двери идут ближайшие
+            for m in nearest:
+                d = math.hypot(m.x - door[0], m.y - door[1])
+                m.state = "chase"
+                self.pending_entry.append([min(d / m.speed, 25.0) + random.uniform(2, 6), m])
+            self.monsters = [m for m in self.monsters if m not in nearest]
+
+    def _place_near_door(self, m, rmin, rmax):
+        door = self.plane.door
+        for _ in range(30):
+            a, r = random.uniform(0, math.tau), random.uniform(rmin, rmax)
+            x, y = door[0] + math.cos(a) * r, door[1] + 30 + math.sin(a) * r
+            if self._free_for_monster(x, y):
+                m.x, m.y = x, y
+                return
+        m.x, m.y = door[0], door[1] + 40
+
+    def update_monsters(self, dt):
+        # монстры, вышедшие из самолёта следом за героем
+        for item in list(self.pending_exit):
+            item[0] -= dt
+            if item[0] <= 0:
+                self.pending_exit.remove(item)
+                m = item[1]
+                self._place_near_door(m, 30, 90)
+                m.state, m.cool, m.inside = "chase", 0.8, False
+                self.monsters.append(m)
+        if not self.monsters:
+            return
+        px, py = self.player.centerx, self.player.bottom
+        free = self._free_for_monster
+        for m in self.monsters:
+            m.apply_knock(dt, free)
+            if m.leaving:
+                m.alpha -= 255 * dt / 2.5
+                m.moving = False
+                continue
+            dx, dy = px - m.x, py - m.y
+            d = math.hypot(dx, dy)
+            if d > 2200:                                          # далеко от героя — стоят на месте
+                m.moving = False
+                continue
+            if m.state == "wander" and d < MONSTER_AGGRO:
+                m.state = "chase"
+            elif m.state == "chase" and d > MONSTER_LOSE:
+                m.state, m.home = "wander", (m.x, m.y)
+            if m.state == "chase":
+                m.cool -= dt
+                if d > m.hit_range - 6:
+                    m.move_dir(dx, dy, m.speed, dt, free)
+                else:
+                    m.moving = False
+                    m.look(dx, dy)
+                if d <= m.hit_range and m.cool <= 0:
+                    m.cool = MONSTER_COOLDOWN if self.hurt_player(m.damage) else 0.3
+            else:
+                m.wander(dt, free)
+        ms = self.monsters                                        # не слипаются в одну точку
+        for i in range(len(ms)):
+            a = ms[i]
+            for j in range(i + 1, len(ms)):
+                b = ms[j]
+                ddx, ddy = a.x - b.x, a.y - b.y
+                dd = math.hypot(ddx, ddy)
+                if 0 < dd < 30:
+                    push = (30 - dd) * 0.5
+                    for obj, sgn in ((a, 1), (b, -1)):
+                        nx, ny = obj.x + ddx / dd * push * sgn, obj.y + ddy / dd * push * sgn
+                        if free(nx, ny):
+                            obj.x, obj.y = nx, ny
+        self.monsters = [m for m in ms if m.alpha > 0 and m.hp > 0]
+
+    # ---------- валуны ----------
+    def spawn_boulders(self, spawn):
+        if self.sprites.boulder is None:
+            return
+        rng = self.rng
+        for _ in range(BOULDERS_TARGET * 25):
+            if len(self.boulders) >= BOULDERS_TARGET:
+                break
+            x, y = rng.randint(250, WORLD_W - 250), rng.randint(250, WORLD_H - 250)
+            if (not point_in_polygon((x, y), self.beach) or math.hypot(x - spawn[0], y - spawn[1]) < 250
+                    or self.blocked(x, y, 34) or self._in_zone(x, y)):
+                continue
+            if any(math.hypot(b.x - x, b.y - y) < 170 for b in self.boulders):
+                continue
+            self.boulders.append(Boulder(x, y))
+
+    # ---------- палки и камни на земле ----------
+    def _new_pickup(self, kind, rng, spawn=None, near=None, avoid=None):
+        for _ in range(60):
+            if near:
+                a, d = rng.uniform(0, math.tau), rng.uniform(*near)
+                x, y = spawn[0] + math.cos(a) * d, spawn[1] + math.sin(a) * d
+            else:
+                x, y = rng.randint(250, WORLD_W - 250), rng.randint(250, WORLD_H - 250)
+            if kind == "stick":
+                ok = point_in_polygon((x, y), self.jungle)           # палки — в лесу и на поляне
+            else:                                                    # камни — в основном на пляже
+                ok = point_in_polygon((x, y), self.beach) and (
+                    rng.random() < 0.4 or not point_in_polygon((x, y), self.jungle))
+            if not ok or self.blocked(x, y, 10):
+                continue
+            if avoid and math.hypot(x - avoid[0], y - avoid[1]) < 800:
+                continue
+            return Pickup(kind, int(x), int(y), rng.randint(0, 2))
+        return None
+
+    def spawn_pickups(self, spawn):
+        rng = self.rng
+        for kind, n in (("stick", 5), ("stone", 6)):                 # немного рядом со стартом
+            for _ in range(n):
+                p = self._new_pickup(kind, rng, spawn, near=(120, 450))
+                if p:
+                    self.pickups.append(p)
+        for kind, target in (("stick", STICKS_TARGET), ("stone", STONES_TARGET)):
+            have = sum(1 for p in self.pickups if p.kind == kind)
+            for _ in range(target * 3):
+                if have >= target:
+                    break
+                p = self._new_pickup(kind, rng)
+                if p:
+                    self.pickups.append(p)
+                    have += 1
+
+    def respawn_pickup(self):
+        """Раз в несколько секунд подкладывает недостающую палку или камень подальше от героя."""
+        counts = {"stick": 0, "stone": 0}
+        for p in self.pickups:
+            counts[p.kind] += 1
+        lacking = [k for k, t in (("stick", STICKS_TARGET), ("stone", STONES_TARGET)) if counts[k] < t]
+        if lacking:
+            p = self._new_pickup(random.choice(lacking), random, avoid=(self.player.centerx, self.player.bottom))
+            if p:
+                self.pickups.append(p)
+
+    # ---------- инструменты ----------
+    def tool_slot(self, name):
+        """Номер быстрого слота с инструментом (или None)."""
+        for i in range(HOTBAR):
+            it = self.inventory[i]
+            if it and it["name"] == name:
+                return i
+        return None
+
+    def axe_slot(self):
+        return self.tool_slot(AXE)
+
+    def wear_tool(self, slot):
+        """Каждый удар снижает прочность; на нуле инструмент ломается."""
+        item = self.inventory[slot]
+        item["dur"] = item.get("dur", ITEM_MAX_DUR[item["name"]]) - 1
+        if item["dur"] <= 0:
+            self.inventory[slot] = None
+            self.say("Сломалось: " + item["name"], self.player.centerx, self.player.top)
+
+    def wear_axe(self, slot):
+        self.wear_tool(slot)
+
+    def _burn_torch(self, dt):
+        """Факел в руке ночью понемногу сгорает."""
+        item = self.inventory[self.selected_slot]
+        if item and item["name"] == TORCH and daylight(self.game_time)[0] > 0.2:
+            item["dur"] = item.get("dur", ITEM_MAX_DUR[TORCH]) - dt
+            if item["dur"] <= 0:
+                self.inventory[self.selected_slot] = None
+                self.say("Факел догорел", self.player.centerx, self.player.top)
 
     def use_selected(self):
         item = self.inventory[self.selected_slot]
-        if not item or item["name"] not in FOOD:
+        if not item:
+            return
+        if item["name"] in POTIONS:
+            self.use_potion(item)
+            return
+        if item["name"] not in FOOD:
             return
         self.hunger = min(100, self.hunger + FOOD[item["name"]])
         item["count"] -= 1
@@ -957,6 +2684,9 @@ class IslandWorld:
         self.say("+%d сытость" % FOOD[item["name"]], self.player.centerx, self.player.top)
 
     def update(self, dt):
+        if self.scene == "dungeon":
+            self.dungeon.update(dt, self)
+            return
         if self.scene == "plane":
             self.interior.update(dt, self)
             return
@@ -965,29 +2695,45 @@ class IslandWorld:
         dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
         length = math.hypot(dx, dy)
-        self.moving = bool(length)
+        if round(self.fx) != self.player.x or round(self.fy) != self.player.y:
+            self.fx, self.fy = float(self.player.x), float(self.player.y)   # героя переставили (вход/выход, загрузка)
+        old = (self.fx, self.fy)
         if length:
             dx, dy = dx/length, dy/length
             speed = self.speed * (1.55 if running and self.stamina > 0 else 1)
-            nx = self.player.x + dx * speed * dt
-            ny = self.player.y + dy * speed * dt
+            nx = self.fx + dx * speed * dt
+            ny = self.fy + dy * speed * dt
             if (point_in_polygon((nx + self.player.width/2, self.player.centery), self.island)
                     and not self.blocked(nx + self.player.width/2, self.player.bottom, 8)):
-                self.player.x = int(nx)
+                self.fx = nx
+                self.player.x = int(round(nx))
             if (point_in_polygon((self.player.centerx, ny + self.player.height/2), self.island)
                     and not self.blocked(self.player.centerx, ny + self.player.height, 8)):
-                self.player.y = int(ny)
+                self.fy = ny
+                self.player.y = int(round(ny))
             if abs(dx) > abs(dy):
                 self.face = "left" if dx < 0 else "right"
             else:
                 self.face = "up" if dy < 0 else "down"
-        self.anim += dt * ((11 if running else 8) if self.moving else 2.5)
+        moved = math.hypot(self.fx - old[0], self.fy - old[1])
+        self.moving = moved > 0.01
+        if self.moving:
+            self.walk_phase += moved / STRIDE      # шаг зависит от пройденного пути — ноги не «скользят»
+        else:
+            self.walk_phase = 0.0
+            self.anim += dt * 2.5
 
         for a in self.animals:
             a.update(dt, self)
         for sh in self.sharks:
             sh.update(dt, self)
         self.floats = [f for f in self.floats if (f.__setitem__(3, f[3] - dt) or f[3] > 0)]
+        self.pickup_timer += dt
+        if self.pickup_timer >= PICKUP_RESPAWN:
+            self.pickup_timer = 0.0
+            self.respawn_pickup()
+        self._burn_torch(dt)
+        self.update_monsters(dt)
         self.hint = self.hint_for(self.nearest_target())
 
         self.camera_x = max(0, min(WORLD_W-SCREEN_W, self.player.centerx-SCREEN_W//2))
@@ -999,20 +2745,39 @@ class IslandWorld:
 
     def draw_player_at(self, cx, bottom):
         sp = self.sprites
-        frames = (sp.walk or sp.idle)[self.face] if self.moving and sp.walk else sp.idle[self.face]
-        img = frames[int(self.anim) % len(frames)]
-        bob = -abs(math.sin(self.anim * 1.2)) * 4 if (self.moving and not sp.walk) else 0
-        pygame.draw.ellipse(self.screen, (30, 50, 35), (cx - 20, bottom - 8, 40, 14))
-        # ноги героя на 26-й строке из 32 -> опускаем спрайт на 6 пикселей исходника
-        self.screen.blit(img, (int(cx - img.get_width() / 2),
-                               int(bottom - img.get_height() + 6 * PS + bob)))
+        if self.moving and sp.walk:
+            frames = sp.walk[self.face]
+            img = frames[int(self.walk_phase) % len(frames)]
+        else:
+            frames = sp.idle[self.face]
+            img = frames[int(self.anim) % len(frames)]
+        sw = sp.shadow_w
+        pygame.draw.ellipse(self.screen, (30, 50, 35), (cx - sw // 2, bottom - sw // 6 - 1, sw, int(sw * 0.35)))
+        # ступни героя стоят на линии foot_y внутри кадра -> ставим эту линию на землю
+        self.screen.blit(img, (int(cx - img.get_width() / 2), int(bottom - sp.foot_y)))
+        if self.swing_t > 0:                                   # взмах оружием: светлая дуга перед героем
+            fx, fy = FACE_VEC[self.swing_face]
+            k = self.swing_t / 0.18
+            r = int(self.swing_reach * 0.8) + 12
+            x0, y0 = int(cx + fx * 14), int(bottom - sp.foot_y * 0.5 + fy * 14)
+            ang = math.atan2(-fy, fx)
+            rect = pygame.Rect(x0 - r, y0 - r, 2 * r, 2 * r)
+            pygame.draw.arc(self.screen, (235, 238, 255), rect, ang - 0.95, ang + 0.95, max(2, int(7 * k)))
+            pygame.draw.arc(self.screen, (170, 185, 235), rect.inflate(-14, -14), ang - 0.8, ang + 0.8, max(1, int(3 * k)))
 
     def draw(self):
+        if self.scene == "dungeon":
+            self.dungeon.draw(self)
+            return
         if self.scene == "plane":
             self.interior.draw(self)
             return
         cam = (int(self.camera_x), int(self.camera_y))
         self.screen.blit(self.decor, (0, 0), (cam[0], cam[1], SCREEN_W, SCREEN_H))
+
+        for p in self.pickups:
+            if cam[0] - 60 < p.x < cam[0] + SCREEN_W + 60 and cam[1] - 60 < p.y < cam[1] + SCREEN_H + 60:
+                p.draw(self.screen, cam, self.sprites)
 
         view = pygame.Rect(cam[0] - 150, cam[1] - 250, SCREEN_W + 300, SCREEN_H + 450)
         for sh in self.sharks:
@@ -1028,17 +2793,54 @@ class IslandWorld:
         for a in self.animals:
             if view.collidepoint(a.x, a.y):
                 items.append((a.y, lambda o=a: o.draw(self.screen, cam, self.sprites)))
+        for b in self.boulders:
+            if view.collidepoint(b.x, b.y):
+                items.append((b.y, lambda o=b: o.draw(self.screen, cam, self.sprites)))
+        for m in self.monsters:
+            if view.collidepoint(m.x, m.y):
+                items.append((m.y, lambda o=m: o.draw(self.screen, self.sprites, cam)))
         if self.plane is not None and view.colliderect(self.plane.zone):
             items.append((self.plane.y, lambda: self.plane.draw(self.screen, cam)))
+        if self.entrance is not None and view.colliderect(self.entrance.zone):
+            items.append((self.entrance.y, lambda: self.entrance.draw(self.screen, cam)))
         if view.collidepoint(self.chest.x, self.chest.y):
             items.append((self.chest.y, lambda: self.chest.draw(self.screen, cam, self.sprites)))
         items.append((self.player.bottom, lambda: self.draw_player(cam)))
         for _, fn in sorted(items, key=lambda it: it[0]):
             fn()
 
+        self.apply_daynight(cam)
         self.draw_overlay(cam)
 
+    def apply_daynight(self, cam):
+        """Ночью затемняет сцену синим; вокруг героя остаётся пятно света."""
+        k, color = daylight(self.game_time)[:2]
+        if k <= 0.001:
+            return
+        size = self.screen.get_size()
+        if self.night_layer is None or self.night_layer.get_size() != size:
+            self.night_layer = pygame.Surface(size)
+            self.light = make_light(LIGHT_RADIUS)
+        self.night_layer.fill(color)
+        lx = self.player.centerx - cam[0]
+        ly = self.player.centery - cam[1] - 20
+        held = self.inventory[self.selected_slot]
+        if held and held["name"] == TORCH:
+            if self.torch_light is None:
+                self.torch_light = make_light(TORCH_RADIUS)
+            light, radius = self.torch_light, TORCH_RADIUS
+        else:
+            light, radius = self.light, LIGHT_RADIUS
+        self.night_layer.blit(light, (lx - radius, ly - radius), special_flags=pygame.BLEND_RGB_ADD)
+        self.screen.blit(self.night_layer, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+
     def draw_overlay(self, cam):
+        if self.hurt_t > 0:                         # красная вспышка при ударе монстра
+            if self.hurt_surf is None or self.hurt_surf.get_size() != self.screen.get_size():
+                self.hurt_surf = pygame.Surface(self.screen.get_size())
+                self.hurt_surf.fill((200, 20, 20))
+            self.hurt_surf.set_alpha(int(110 * min(1.0, self.hurt_t / 0.35)))
+            self.screen.blit(self.hurt_surf, (0, 0))
         # Всплывающие надписи
         for text, x, y, life in self.floats:
             rise = (1.6 - life) * 30
@@ -1048,21 +2850,26 @@ class IslandWorld:
             self.screen.blit(shadow, (pos[0] + 2, pos[1] + 2))
             self.screen.blit(img, pos)
 
-        # Небольшой интерфейс
-        label = self.font.render("QUIET HUNGER  |  WASD — движение  |  SHIFT — бег  |  E — действие  |  F — съесть  |  F11 — экран", True, (255, 255, 255))
-        panel = pygame.Surface((label.get_width()+28, 48), pygame.SRCALPHA)
-        panel.fill((12, 30, 25, 175))
-        self.screen.blit(panel, (SCREEN_W - panel.get_width() - 18, 18))
-        self.screen.blit(label, (SCREEN_W - panel.get_width() - 18 + 14, 29))
+        # Подсказки в правом верхнем углу: сначала клавиши, ниже — действие рядом с героем
+        lines = ["WASD — движение · SHIFT — бег", "ПРОБЕЛ / ЛКМ — удар · F — съесть/выпить",
+                 "E — действие · TAB — рюкзак и экипировка", "C — крафт · H — подсказки крафта", "ESC — меню · F11 — экран"]
+        imgs = [self.hint_font.render(t, True, (235, 235, 215)) for t in lines]
+        w = max(i.get_width() for i in imgs) + 20
+        h = len(imgs) * 17 + 12
+        panel = pygame.Surface((w, h), pygame.SRCALPHA)
+        panel.fill((12, 30, 25, 110))
+        px, py = SCREEN_W - w - 14, 14
+        self.screen.blit(panel, (px, py))
+        for k, img in enumerate(imgs):
+            self.screen.blit(img, (px + 10, py + 6 + k * 17))
 
-        # Подсказка действия над слотами
         if self.hint:
-            txt = self.font.render(self.hint, True, (255, 245, 205))
-            box = pygame.Surface((txt.get_width() + 30, 42), pygame.SRCALPHA)
-            box.fill((12, 30, 25, 200))
-            bx = SCREEN_W // 2 - box.get_width() // 2
-            self.screen.blit(box, (bx, SCREEN_H - 155))
-            self.screen.blit(txt, (bx + 15, SCREEN_H - 148))
+            txt = self.hint_font_big.render(self.hint, True, (255, 245, 205))
+            box = pygame.Surface((txt.get_width() + 20, 26), pygame.SRCALPHA)
+            box.fill((12, 30, 25, 170))
+            bx, by = SCREEN_W - box.get_width() - 14, py + h + 8
+            self.screen.blit(box, (bx, by))
+            self.screen.blit(txt, (bx + 10, by + 4))
 
 
 def has_save():
@@ -1096,8 +2903,6 @@ def draw_hud(screen, world):
     # Пиксельная панель показателей
     panel = pygame.Rect(20, 20, 310, 154)
 
-    pygame.draw.rect(screen, (10, 22, 20), panel)
-    pygame.draw.rect(screen, (105, 125, 85), panel, 3)
 
     stats = [
         ("HP", world.health, (190, 55, 55)),
@@ -1109,12 +2914,16 @@ def draw_hud(screen, world):
         y = 36 + i * 32
 
         label = font.render(name, True, (230, 230, 205))
+        shadow = font.render(name, True, (10, 18, 14))
+        screen.blit(shadow, (34, y + 2))
         screen.blit(label, (32, y))
 
         bar = pygame.Rect(115, y + 3, 155, 17)
-        pygame.draw.rect(screen, (35, 43, 39), bar)
+        trough = pygame.Surface(bar.size, pygame.SRCALPHA)       # полупрозрачная подложка полоски
+        trough.fill((12, 20, 17, 120))
+        screen.blit(trough, bar.topleft)
 
-        fill = int(bar.width * value / 100)
+        fill = int(bar.width * max(0.0, min(1.0, value / (world.max_health() if name == "HP" else 100))))
         if fill > 0:
             pygame.draw.rect(
                 screen, color,
@@ -1126,7 +2935,16 @@ def draw_hud(screen, world):
         number = small.render(
             str(int(value)), True, (255, 255, 255)
         )
+        number_shadow = small.render(str(int(value)), True, (10, 18, 14))
+        screen.blit(number_shadow, (282, y + 5))
         screen.blit(number, (280, y + 3))
+
+    # Время суток: номер дня, фаза и сколько осталось до смены
+    k, _, phase, left, day_no = daylight(world.game_time)
+    clock_text = "DAY %d  %s  %d:%02d" % (day_no, phase, int(left) // 60, int(left) % 60)
+    clock_color = (255, 225, 150) if phase == "DAY" else (160, 185, 255)
+    screen.blit(small.render(clock_text, True, (10, 18, 14)), (34, 134))
+    screen.blit(small.render(clock_text, True, clock_color), (32, 132))
 
     # Быстрые слоты
     slot_size = 66
@@ -1152,14 +2970,81 @@ def _font(size):
     return f
 
 
-def item_description(name):
+def item_description(name, item=None):
     if name in FOOD:
         return "F — съесть (+%d сытость)" % FOOD[name]
+    if name == AXE:
+        left = int(item.get("dur", ITEM_MAX_DUR[AXE])) if item else ITEM_MAX_DUR[AXE]
+        return "Рубит деревья (E) · ударов: %d/%d" % (left, ITEM_MAX_DUR[AXE])
+    if name == PICKAXE:
+        left = int(item.get("dur", ITEM_MAX_DUR[PICKAXE])) if item else ITEM_MAX_DUR[PICKAXE]
+        return "Дробит валуны (E) · ударов: %d/%d" % (left, ITEM_MAX_DUR[PICKAXE])
+    if name == TORCH:
+        left = int(item.get("dur", ITEM_MAX_DUR[TORCH])) if item else ITEM_MAX_DUR[TORCH]
+        return "Светит ночью, если держать в руке · %d с" % left
+    if name in WEAPONS:
+        w = WEAPONS[name]
+        return "Урон %d · дальность %d · пауза %.2f с" % (w["dmg"], w["reach"], w["cd"])
+    if name in ARMOR:
+        a = ARMOR[name]
+        part = {"helmet": "голова", "chest": "тело", "legs": "ноги", "boots": "ступни", "gloves": "руки", "shield": "щит"}
+        return "Защита +%d (%s) · ПКМ — надеть" % (a["armor"], part[a["slot"]])
+    if name in ARTIFACTS:
+        a, bits = ARTIFACTS[name], []
+        if "dmg" in a:
+            bits.append("урон +%d%%" % round(a["dmg"] * 100))
+        if "hp" in a:
+            bits.append("здоровье +%d" % a["hp"])
+        if "regen" in a:
+            bits.append("лечение %.1f HP/с" % a["regen"])
+        return "Артефакт: " + ", ".join(bits) + " · ПКМ — надеть"
+    if name in POTIONS:
+        p = POTIONS[name]
+        if "heal" in p:
+            return "F — выпить: +%d HP" % p["heal"]
+        if "regen" in p:
+            return "F — выпить: +%.0f HP/с на %d с" % (p["regen"], p["secs"])
+        return "F — выпить: урон +%d%% на %d с" % (p["power"] * 100, p["secs"])
+    if name in (STICK, STONE):
+        return "Материал для крафта (C)"
     return "Материал"
 
 
+_ICON_SRC = {}      # исходные картинки предметов
+_ICON_CACHE = {}    # уже подогнанные под размер ячейки
+
+
+def load_item_icons():
+    for name, fname in ITEM_FILES.items():
+        img = _load_plain(fname)
+        if img is not None:
+            _ICON_SRC[name] = img
+
+
+def _item_icon(name, box):
+    """Картинка предмета, вписанная в квадрат box. Пиксель-арт увеличивается целым числом раз (чёткие пиксели)."""
+    src = _ICON_SRC.get(name)
+    if src is None or box < 8:
+        return None
+    img = _ICON_CACHE.get((name, box))
+    if img is None:
+        w, h = src.get_size()
+        k = box / max(w, h)
+        if k >= 1:
+            ki = int(k)
+            img = pygame.transform.scale(src, (w * ki, h * ki)) if ki > 1 else src
+        else:
+            img = pygame.transform.smoothscale(src, (max(1, round(w * k)), max(1, round(h * k))))
+        _ICON_CACHE[(name, box)] = img
+    return img
+
+
 def draw_item_icon(screen, name, rect):
-    """Простые иконки предметов, нарисованные кодом."""
+    """Иконка предмета: картинка из assets, а если её нет — простой значок, нарисованный кодом."""
+    img = _item_icon(name, min(rect.width, rect.height) - 14)
+    if img is not None:
+        screen.blit(img, img.get_rect(center=rect.center))
+        return
     cx, cy = rect.center
     r = min(rect.width, rect.height) // 2 - 10
     if name == "Кокос":
@@ -1183,6 +3068,22 @@ def draw_item_icon(screen, name, rect):
         pygame.draw.rect(screen, (245, 248, 250), body, border_radius=4)
         pygame.draw.rect(screen, (120, 150, 190), body, 2, border_radius=4)
         pygame.draw.rect(screen, (90, 140, 200), (cx - r // 3, cy - r // 2 - 8, r * 2 // 3, 9), border_radius=2)
+    elif name == STICK:
+        pygame.draw.line(screen, (60, 38, 22), (cx - r, cy + r // 2), (cx + r, cy - r // 2), 8)
+        pygame.draw.line(screen, (150, 106, 58), (cx - r, cy + r // 2 - 1), (cx + r, cy - r // 2 - 1), 4)
+        pygame.draw.line(screen, (60, 38, 22), (cx - r // 4, cy + r // 5), (cx + r // 5, cy + r), 5)
+    elif name == AXE:
+        pygame.draw.line(screen, (60, 38, 22), (cx - r, cy + r), (cx + r // 3, cy - r // 2), 9)
+        pygame.draw.line(screen, (150, 106, 58), (cx - r, cy + r - 1), (cx + r // 3, cy - r // 2 - 1), 5)
+        head = [(cx - r // 6, cy - r), (cx + r, cy - r // 3), (cx + r * 2 // 3, cy + r // 4), (cx - r // 5, cy - r // 6)]
+        pygame.draw.polygon(screen, (132, 136, 142), head)
+        pygame.draw.polygon(screen, (70, 72, 80), head, 3)
+    elif name == TORCH:
+        pygame.draw.line(screen, (60, 38, 22), (cx - r // 2, cy + r), (cx, cy - r // 4), 9)
+        pygame.draw.line(screen, (150, 106, 58), (cx - r // 2, cy + r - 1), (cx, cy - r // 4 - 1), 5)
+        pygame.draw.circle(screen, (225, 110, 30), (cx, cy - r // 2), r // 2 + 2)
+        pygame.draw.circle(screen, (255, 200, 70), (cx, cy - r // 2 + 2), r // 3)
+        pygame.draw.polygon(screen, (225, 110, 30), [(cx - r // 3, cy - r // 2), (cx, cy - r - 4), (cx + r // 3, cy - r // 2)])
     elif name == "Яйцо":
         egg = pygame.Rect(cx - r * 2 // 3, cy - r, r * 4 // 3, int(r * 1.9))
         pygame.draw.ellipse(screen, (240, 225, 190), egg)
@@ -1197,14 +3098,22 @@ def draw_slot(screen, rect, item, selected=False, number=None, hover=False):
     pygame.draw.rect(screen, (170, 135, 65) if selected else (90, 105, 80), rect, 4 if selected else 2)
     if item:
         draw_item_icon(screen, item["name"], rect)
-        txt = _font(16).render(str(item["count"]), True, (255, 255, 255))
-        screen.blit(txt, (rect.right - txt.get_width() - 6, rect.bottom - txt.get_height() - 4))
+        top = ITEM_MAX_DUR.get(item["name"])
+        if item.get("dur") is not None and top:                # инструменты: полоска прочности
+            frac = max(0.0, min(1.0, item["dur"] / top))
+            bar = pygame.Rect(rect.x + 8, rect.bottom - 11, rect.width - 16, 6)
+            pygame.draw.rect(screen, (14, 20, 17), bar)
+            pygame.draw.rect(screen, (int(230 * (1 - frac)) + 25, int(210 * frac) + 25, 50),
+                             (bar.x, bar.y, int(bar.width * frac), bar.height))
+        elif item["name"] not in NON_STACKABLE:
+            txt = _font(16).render(str(item["count"]), True, (255, 255, 255))
+            screen.blit(txt, (rect.right - txt.get_width() - 6, rect.bottom - txt.get_height() - 4))
     if number is not None:
         screen.blit(_font(14).render(str(number), True, (210, 210, 190)), (rect.x + 5, rect.y + 4))
 
 
 class InventoryUI:
-    """Окно инвентаря (персонаж слева) или окно сундука (сундук слева, его ячейки справа сверху).
+    """Окно инвентаря (вкладки BACKPACK / CRAFTING) или окно сундука.
     Предметы переносятся мышью: ЛКМ — взять/положить, ПКМ — половина стопки / один предмет,
     Shift + ЛКМ — быстро переложить между рюкзаком и сундуком."""
     SLOT, GAP = 80, 8
@@ -1215,6 +3124,10 @@ class InventoryUI:
         self.layouts = {"inv": self._build(False), "box": self._build(True)}
         self.mode = "inv"
         self.L = self.layouts["inv"]
+        self.tab = "bag"          # "bag" — рюкзак, "craft" — крафт
+        self.craft_scroll = 0     # с какого рецепта показан список крафта
+        self.show_hints = False   # окно подсказок по крафту
+        self.status, self.status_until = "", 0
         self.box = None           # список ячеек открытого сундука
         self.title = "INVENTORY"
         self.box_img = None
@@ -1248,9 +3161,25 @@ class InventoryUI:
         for n in range(HOTBAR):                                  # быстрые слоты
             rects[n] = pygame.Rect(gx + n * step, hot_y, self.SLOT, self.SLOT)
         portrait = pygame.Rect(p.x + 30, p.y + 100, 320, 300 if with_box else 470)
-        return {"panel": panel, "rects": rects, "labels": labels, "portrait": portrait}
+        L = {"panel": panel, "rects": rects, "labels": labels, "portrait": portrait}
+        if not with_box:                                         # вкладки, крафт и подсказки
+            L["tabs"] = {"bag": pygame.Rect(gx, p.y + 20, 150, 42),
+                         "craft": pygame.Rect(gx + 160, p.y + 20, 180, 42),
+                         "hints": pygame.Rect(gx + 696 - 150, p.y + 20, 150, 42)}
+            L["rows"] = [pygame.Rect(gx, p.y + 124 + i * 92, 696, 84) for i in range(3)]       # видно 3 рецепта, остальные — колёсиком
+            L["craft_btns"] = [pygame.Rect(r.right - 140, r.y + 22, 124, 40) for r in L["rows"]]
+            L["hints_panel"] = pygame.Rect(gx - 8, p.y + 92, 712, 322)
+            for i in range(8):                                   # ячейки экипировки по бокам от героя
+                x = portrait.x + 8 if i < 4 else portrait.right - 8 - 64
+                rects[EQUIP_BASE + i] = pygame.Rect(x, portrait.y + 8 + (i % 4) * 72, 64, 64)
+        return L
 
-    # ----- открыть / закрыть сундук -----
+    # ----- открыть / закрыть -----
+    def open_inventory(self, tab="bag", hints=False):
+        self.mode, self.L = "inv", self.layouts["inv"]
+        self.box, self.title = None, "INVENTORY"
+        self.tab, self.show_hints = tab, hints
+
     def open_box(self, items, title, image):
         self.mode, self.L = "box", self.layouts["box"]
         self.box, self.title, self.box_img = items, title, image
@@ -1260,21 +3189,92 @@ class InventoryUI:
         self.return_held(world)
         self.mode, self.L = "inv", self.layouts["inv"]
         self.box, self.title = None, "INVENTORY"
+        self.show_hints = False
 
     # ----- логика -----
+    def _active(self):
+        """Какие ячейки сейчас на экране (на вкладке крафта рюкзака нет — только быстрые слоты)."""
+        rects = self.L["rects"]
+        if self.mode == "inv" and self.tab == "craft":
+            return {k: r for k, r in rects.items() if k < HOTBAR or k >= EQUIP_BASE}
+        return rects
+
     def slot_at(self, pos):
-        for key, r in self.L["rects"].items():
+        for key, r in self._active().items():
             if r.collidepoint(pos):
                 return key
         return None
 
     def _ref(self, world, key):
         """(список, индекс) для ячейки: рюкзак/быстрые слоты или ячейка сундука."""
+        if key >= EQUIP_BASE:
+            return world.equipment, key - EQUIP_BASE
         if key >= BOX_BASE:
             return self.box, key - BOX_BASE
         return world.inventory, key
 
+    def scroll(self, step):
+        """Прокрутка списка рецептов колёсиком мыши."""
+        if self.mode == "inv" and self.tab == "craft" and not self.show_hints:
+            self.craft_scroll = max(0, min(max(0, len(RECIPES) - 3), self.craft_scroll + step))
+
+    def _quick_equip(self, world, key):
+        """ПКМ по броне или артефакту: надеть (или снять, если он уже надет)."""
+        lst, idx = self._ref(world, key)
+        item = lst[idx]
+        name = item["name"]
+        if key >= EQUIP_BASE:                                   # снять: в рюкзак
+            if add_to_list(world.inventory, name, item["count"], item.get("dur")):
+                lst[idx] = None
+                self.say_status("Снято: " + name)
+            else:
+                self.say_status("Нет места в рюкзаке")
+            return True
+        if name not in ARMOR and name not in ARTIFACTS:
+            return False
+        targets = [i for i in range(len(EQUIP_SLOTS)) if equip_accepts(i, name)]
+        slot = next((i for i in targets if world.equipment[i] is None), targets[0])
+        lst[idx], world.equipment[slot] = world.equipment[slot], item      # надели, прежний предмет вернулся в рюкзак
+        self.say_status("Надето: " + name)
+        return True
+
+    def say_status(self, text):
+        self.status, self.status_until = text, pygame.time.get_ticks() + 2500
+
+    def try_craft(self, world, i):
+        recipe = RECIPES[i]
+        if craft(world.inventory, recipe):
+            self.say_status("Создано: " + recipe["name"])
+        elif not craftable_materials(world.inventory, recipe):
+            self.say_status("Не хватает материалов")
+        else:
+            self.say_status("Нет места в рюкзаке")
+
+    def _click_ui(self, world, pos):
+        """Клик по вкладкам, кнопке подсказок и кнопкам CRAFT. Возвращает True, если клик обработан."""
+        if self.mode != "inv":
+            return False
+        tabs = self.L["tabs"]
+        if tabs["bag"].collidepoint(pos):
+            self.tab, self.show_hints = "bag", False
+            return True
+        if tabs["craft"].collidepoint(pos):
+            self.tab, self.show_hints = "craft", False
+            return True
+        if tabs["hints"].collidepoint(pos):
+            self.tab = "craft"
+            self.show_hints = not self.show_hints
+            return True
+        if self.tab == "craft" and not self.show_hints:
+            for i, r in enumerate(self.L["craft_btns"]):
+                if r.collidepoint(pos):
+                    self.try_craft(world, self.craft_scroll + i)
+                    return True
+        return False
+
     def mouse_down(self, world, button, pos, shift=False):
+        if button == 1 and self._click_ui(world, pos):
+            return
         key = self.slot_at(pos)
         if self.held is None:
             if key is None:
@@ -1282,10 +3282,12 @@ class InventoryUI:
             lst, idx = self._ref(world, key)
             if not lst[idx]:
                 return
+            if button == 3 and self.mode == "inv" and self._quick_equip(world, key):
+                return
             if shift and button == 1 and self.box is not None:
                 self.quick_move(world, key)
                 return
-            if button == 1:
+            if button == 1 or "dur" in lst[idx] or lst[idx]["name"] in NON_STACKABLE:   # инструмент и снаряжение берём целиком
                 self.held, lst[idx] = lst[idx], None
             elif button == 3:
                 half = (lst[idx]["count"] + 1) // 2
@@ -1320,16 +3322,22 @@ class InventoryUI:
         lst, idx = self._ref(world, key)
         item = lst[idx]
         target = world.inventory if key >= BOX_BASE else self.box
-        if add_to_list(target, item["name"], item["count"]):
+        if add_to_list(target, item["name"], item["count"], item.get("dur")):
             lst[idx] = None
 
     def place(self, world, key, button):
         lst, idx = self._ref(world, key)
         held, slot = self.held, lst[idx]
-        if button == 3:                       # положить один предмет
+        if key >= EQUIP_BASE and not equip_accepts(key - EQUIP_BASE, held["name"]):
+            return                             # в эту ячейку такой предмет не надеть
+        if "dur" in held or held["name"] in NON_STACKABLE:
+            button = 1                         # инструменты и снаряжение кладём целиком и не складываем в стопки
+        stackable = (slot is not None and slot["name"] == held["name"] and "dur" not in slot and "dur" not in held
+                     and held["name"] not in NON_STACKABLE)
+        if button == 3:                        # положить один предмет
             if slot is None:
                 lst[idx] = {"name": held["name"], "count": 1}
-            elif slot["name"] == held["name"]:
+            elif stackable:
                 slot["count"] += 1
             else:
                 return
@@ -1340,29 +3348,29 @@ class InventoryUI:
         if slot is None:
             lst[idx] = held
             self.held = None
-        elif slot["name"] == held["name"]:    # одинаковые предметы складываются в одну стопку
+        elif stackable:                        # одинаковые предметы складываются в одну стопку
             slot["count"] += held["count"]
             self.held = None
-        else:                                 # разные — меняются местами
+        else:                                  # разные — меняются местами
             lst[idx], self.held = held, slot
 
     def return_held(self, world):
         if self.held is None:
             return
         src = self.held_src
-        if src is not None and (src < BOX_BASE or self.box is not None):
+        if src is not None and (src < BOX_BASE or src >= EQUIP_BASE or self.box is not None):
             lst, idx = self._ref(world, src)
-            if lst[idx] is None:
+            if lst[idx] is None and (src < EQUIP_BASE or equip_accepts(src - EQUIP_BASE, self.held["name"])):
                 lst[idx] = self.held
                 self.held = None
-        if self.held is not None and world.add_item(self.held["name"], self.held["count"]):
+        if self.held is not None and world.add_item(self.held["name"], self.held["count"], self.held.get("dur")):
             self.held = None
         self.pressing = False
 
     def number_key(self, world, n):
         """Цифра 1-8 над предметом: обменять его с быстрым слотом n."""
         key = self.slot_at(pygame.mouse.get_pos())
-        if key is None or self.held is not None or key == n:
+        if key is None or key >= EQUIP_BASE or self.held is not None or key == n:
             return
         lst, idx = self._ref(world, key)
         lst[idx], world.inventory[n] = world.inventory[n], lst[idx]
@@ -1384,24 +3392,32 @@ class InventoryUI:
             self._draw_chest_picture(screen, pr)
         else:
             self._draw_player_portrait(screen, world, pr, t)
+            self._draw_tabs(screen, mouse)
 
-        # подписи и ячейки
+        crafting = self.mode == "inv" and self.tab == "craft"
         lab = L["labels"]
         if "box" in lab:
             screen.blit(_font(16).render("CHEST", True, (205, 205, 175)), lab["box"])
-        screen.blit(_font(16).render("BACKPACK", True, (205, 205, 175)), lab["pack"])
+        screen.blit(_font(16).render("CRAFTING" if crafting else "BACKPACK", True, (205, 205, 175)), lab["pack"])
         screen.blit(_font(16).render("QUICK SLOTS  (1-8)", True, (205, 205, 175)), lab["hot"])
-        for key, r in L["rects"].items():
+        for key, r in self._active().items():
             lst, idx = self._ref(world, key)
             draw_slot(screen, r, lst[idx],
                       selected=(key < HOTBAR and key == world.selected_slot),
                       number=(key + 1 if key < HOTBAR else None),
                       hover=r.collidepoint(mouse))
+            if key >= EQUIP_BASE and lst[idx] is None:         # подпись пустой ячейки экипировки
+                tag = _font(11).render(EQUIP_LABELS[EQUIP_SLOTS[key - EQUIP_BASE]], True, (110, 125, 105))
+                screen.blit(tag, tag.get_rect(center=r.center))
+        if crafting:
+            self._draw_craft(screen, world, mouse)
+            if self.show_hints:
+                self._draw_hints(screen)
 
         if self.mode == "box":
             hint = "LMB - take / put   RMB - half / one   SHIFT+LMB - quick move   E / ESC - close"
         else:
-            hint = "LMB - take / put    RMB - half / one    1-8 - to quick slot    TAB / ESC - close"
+            hint = "LMB - take / put   RMB - half / one   1-8 - quick slot   C - craft   H - hints   TAB / ESC - close"
         screen.blit(_font(15).render(hint, True, (205, 205, 175)), (p.x + 30, p.bottom - 38))
 
         # подсказка над предметом
@@ -1411,7 +3427,7 @@ class InventoryUI:
             item = lst[idx]
             if item:
                 l1 = _font(18).render(item["name"], True, (255, 245, 205))
-                l2 = _font(14).render(item_description(item["name"]), True, (205, 215, 180))
+                l2 = _font(14).render(item_description(item["name"], item), True, (205, 215, 180))
                 box = pygame.Rect(mouse[0] + 18, mouse[1] + 18, max(l1.get_width(), l2.get_width()) + 24, 56)
                 box.clamp_ip(screen.get_rect())
                 pygame.draw.rect(screen, (12, 24, 20), box, border_radius=6)
@@ -1424,8 +3440,74 @@ class InventoryUI:
             r = pygame.Rect(0, 0, 64, 64)
             r.center = mouse
             draw_item_icon(screen, self.held["name"], r)
-            cnt = _font(16).render(str(self.held["count"]), True, (255, 255, 255))
-            screen.blit(cnt, (r.right - cnt.get_width(), r.bottom - cnt.get_height()))
+            if "dur" not in self.held:
+                cnt = _font(16).render(str(self.held["count"]), True, (255, 255, 255))
+                screen.blit(cnt, (r.right - cnt.get_width(), r.bottom - cnt.get_height()))
+
+    def _draw_tabs(self, screen, mouse):
+        tabs = self.L["tabs"]
+        for key, label in (("bag", "BACKPACK"), ("craft", "CRAFTING")):
+            active = self.tab == key
+            r = tabs[key]
+            pygame.draw.rect(screen, (60, 100, 62) if active else (30, 46, 38), r, border_radius=8)
+            pygame.draw.rect(screen, (170, 135, 65) if active else (95, 115, 80), r, 3 if active else 2, border_radius=8)
+            txt = _font(18).render(label, True, (245, 235, 200) if active else (185, 190, 165))
+            screen.blit(txt, txt.get_rect(center=r.center))
+        r = tabs["hints"]
+        on = self.show_hints
+        pygame.draw.rect(screen, (70, 80, 160) if on or r.collidepoint(mouse) else (45, 52, 110), r, border_radius=8)
+        pygame.draw.rect(screen, (150, 160, 230), r, 2, border_radius=8)
+        txt = _font(18).render("? HINTS", True, (235, 238, 255))
+        screen.blit(txt, txt.get_rect(center=r.center))
+
+    def _draw_craft(self, screen, world, mouse):
+        inv = world.inventory
+        for i, (recipe, row, btn) in enumerate(zip(RECIPES[self.craft_scroll:], self.L["rows"], self.L["craft_btns"])):
+            ok = craftable_materials(inv, recipe)
+            pygame.draw.rect(screen, (24, 40, 33), row, border_radius=8)
+            pygame.draw.rect(screen, (90, 160, 90) if ok else (80, 95, 75), row, 2, border_radius=8)
+            icon = pygame.Rect(row.x + 10, row.y + 10, 64, 64)
+            draw_slot(screen, icon, {"name": recipe["name"], "count": 1, "dur": recipe.get("dur")})
+            screen.blit(_font(20).render(recipe["name"], True, (240, 230, 190)), (row.x + 88, row.y + 8))
+            for k, line in enumerate(recipe["desc"]):
+                screen.blit(_font(14).render(line, True, (190, 200, 175)), (row.x + 88, row.y + 36 + k * 18))
+            x = row.x + 360
+            for name, need in recipe["needs"]:
+                have = count_item(inv, name)
+                r = pygame.Rect(x, row.y + 8, 38, 38)
+                draw_item_icon(screen, name, pygame.Rect(r.x - 14, r.y - 14, 66, 66))
+                color = (130, 220, 120) if have >= need else (235, 110, 100)
+                txt = _font(16).render("%d/%d" % (min(have, 99), need), True, color)
+                screen.blit(txt, txt.get_rect(midtop=(r.centerx, row.y + 52)))
+                x += 64
+            can = can_craft(inv, recipe)
+            pygame.draw.rect(screen, (60, 130, 65) if can else (50, 55, 50), btn, border_radius=8)
+            if can and btn.collidepoint(mouse):
+                pygame.draw.rect(screen, (90, 170, 95), btn, border_radius=8)
+            pygame.draw.rect(screen, (150, 180, 120) if can else (85, 90, 80), btn, 2, border_radius=8)
+            txt = _font(18).render("CRAFT", True, (245, 245, 225) if can else (120, 125, 115))
+            screen.blit(txt, txt.get_rect(center=btn.center))
+        x, y = self.L["rows"][0].x + 120, self.L["rows"][0].y - 31
+        if self.status and pygame.time.get_ticks() < self.status_until:
+            screen.blit(_font(18).render(self.status, True, (255, 235, 160)), (x, y - 2))
+        else:
+            tip = "Палки и камни лежат на земле: подойди и нажми E."
+            screen.blit(_font(15).render(tip, True, (160, 170, 145)), (x, y))
+
+    def _draw_hints(self, screen):
+        r = self.L["hints_panel"]
+        pygame.draw.rect(screen, (14, 24, 22), r, border_radius=10)
+        pygame.draw.rect(screen, (150, 160, 230), r, 3, border_radius=10)
+        y = r.y + 14
+        for line in HINT_LINES:
+            if line.isupper():
+                txt = _font(17).render(line, True, (255, 225, 150))
+                if y > r.y + 20:
+                    y += 6
+            else:
+                txt = _font(16).render(line, True, (225, 230, 210))
+            screen.blit(txt, (r.x + 18, y))
+            y += 21
 
     def _draw_chest_picture(self, screen, pr):
         if self.box_img is not None:
@@ -1440,26 +3522,38 @@ class InventoryUI:
         screen.blit(txt, txt.get_rect(midtop=(pr.centerx, pr.bottom + 14)))
 
     def _draw_player_portrait(self, screen, world, pr, t):
-        if self.preview is None:
-            self.preview = [pygame.transform.scale(f, (f.get_width() * 2, f.get_height() * 2))
-                            for f in world.sprites.idle["down"]]
-        img = self.preview[int(t * 2.5) % len(self.preview)]
-        top = pr.y + 28
-        pygame.draw.ellipse(screen, (16, 28, 22), (pr.centerx - 55, top + img.get_height() - 54, 110, 26))
+        sp = world.sprites
+        img = sp.portrait[int(t * 2.5) % len(sp.portrait)]
+        top = pr.y + 20
+        pygame.draw.ellipse(screen, (16, 28, 22), (pr.centerx - 55, top + sp.portrait_foot - 13, 110, 26))
         screen.blit(img, (pr.centerx - img.get_width() // 2, top))
         label = _font(22).render("SURVIVOR", True, (230, 210, 150))
         screen.blit(label, label.get_rect(midtop=(pr.centerx, pr.y + 236)))
-        for k, (name, value, color) in enumerate((("HP", world.health, (190, 55, 55)),
-                                                  ("FOOD", world.hunger, (206, 155, 57)),
-                                                  ("ENERGY", world.stamina, (80, 180, 85)))):
-            y = pr.y + 290 + k * 44
+        maxhp = world.max_health()
+        for k, (name, value, vmax, color) in enumerate((("HP", world.health, maxhp, (190, 55, 55)),
+                                                        ("FOOD", world.hunger, 100, (206, 155, 57)),
+                                                        ("ENERGY", world.stamina, 100, (80, 180, 85)))):
+            y = pr.y + 300 + k * 36
             screen.blit(_font(16).render(name, True, (230, 230, 205)), (pr.x + 22, y))
             bar = pygame.Rect(pr.x + 110, y + 1, 180, 18)
             pygame.draw.rect(screen, (35, 43, 39), bar)
-            fill = int(bar.width * max(0, min(100, value)) / 100)
+            fill = int(bar.width * max(0.0, min(1.0, value / vmax)))
             if fill > 0:
                 pygame.draw.rect(screen, color, (bar.x, bar.y, fill, bar.height))
             pygame.draw.rect(screen, (160, 165, 135), bar, 2)
+            if name == "HP":
+                num = _font(13).render("%d/%d" % (value, vmax), True, (255, 255, 255))
+                screen.blit(num, num.get_rect(center=bar.center))
+        armor, dmg, _hp, regen = world.equip_stats()
+        line1 = "ARMOR %d  (-%d%% урона)" % (armor, round(world.damage_reduction() * 100))
+        screen.blit(_font(15).render(line1, True, (190, 205, 235)), (pr.x + 22, pr.y + 414))
+        bonus = []
+        if dmg:
+            bonus.append("урон +%d%%" % round(dmg * 100))
+        if regen:
+            bonus.append("лечение %.1f/с" % regen)
+        if bonus:
+            screen.blit(_font(14).render(", ".join(bonus), True, (170, 215, 170)), (pr.x + 22, pr.y + 436))
 
 
 # ---------- меню паузы ----------
@@ -1532,10 +3626,13 @@ def run_game(load=False):
         try:
             if data is None:
                 raise ValueError("нет сохранения")
+            if data.get("version", 1) < 3:
+                notice = "Old save does not fit the bigger island - new game started"
+                raise ValueError("старая версия сохранения")
             world.load_data(data)
         except (ValueError, KeyError, TypeError, IndexError):
-            world = IslandWorld(screen)            # сохранение битое — начинаем заново
-            notice, notice_t = "Could not load the save - new game started", 4.0
+            world = IslandWorld(screen)            # сохранение битое или старое — начинаем заново
+            notice, notice_t = notice or "Could not load the save - new game started", 4.0
 
     fonts = ui.make_fonts()
     dim = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
@@ -1611,15 +3708,30 @@ def run_game(load=False):
                                       bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
                 elif event.type == pygame.MOUSEBUTTONUP:
                     inv_ui.mouse_up(world, event.button, event.pos)
+                elif event.type == pygame.MOUSEWHEEL:
+                    inv_ui.scroll(-event.y)
             elif event.type == pygame.MOUSEWHEEL:
                 world.selected_slot = (world.selected_slot - event.y) % HOTBAR
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                world.attack()
 
             if event.type == pygame.KEYDOWN:
 
                 if event.key in (pygame.K_TAB, pygame.K_i):
                     inventory_open = not inventory_open
-                    if not inventory_open:
+                    if inventory_open:
+                        inv_ui.open_inventory("bag")
+                    else:
                         inv_ui.close(world)
+
+                elif event.key in (pygame.K_c, pygame.K_h) and (not inventory_open or inv_ui.mode == "inv"):
+                    hints = event.key == pygame.K_h            # H — сразу с подсказками, C — только крафт
+                    if inventory_open and inv_ui.tab == "craft" and inv_ui.show_hints == hints:
+                        inventory_open = False                 # та же клавиша ещё раз — закрыть
+                        inv_ui.close(world)
+                    else:
+                        inventory_open = True
+                        inv_ui.open_inventory("craft", hints)
 
                 elif event.key == pygame.K_ESCAPE:
                     if inventory_open:
@@ -1642,13 +3754,15 @@ def run_game(load=False):
                         world.interact()
                     elif event.key == pygame.K_f:
                         world.use_selected()
+                    elif event.key == pygame.K_SPACE:
+                        world.attack()
 
         if world.ui_request:
             request, world.ui_request = world.ui_request, None
-            if request == "chest" and not inventory_open and pause is None and not dead:
-                world.chest.open = True
+            if isinstance(request, tuple) and request[0] == "box" and not inventory_open and pause is None and not dead:
+                request[1].open = True
                 inventory_open = True
-                inv_ui.open_box(world.chest.items, "CHEST", world.sprites.chest_ui)
+                inv_ui.open_box(request[1].items, "CHEST", world.sprites.chest_ui)
 
         if not dead:
 
